@@ -76,7 +76,9 @@
       <p style="margin:0;">
         <a href="{{ url('/') }}" style="color:#7f3fd2;text-decoration:none;margin:0 6px;">Inicio</a>
         ·
-        <a href="{{ url('/contacto') }}" style="color:#7f3fd2;text-decoration:none;margin:0 6px;">Contacto</a>
+        <a href="https://wa.me/5492944900107" target="_blank" rel="noopener noreferrer" style="color:#7f3fd2;text-decoration:none;margin:0 6px;">
+          Contacto
+        </a>
       </p>
     </div>
 
