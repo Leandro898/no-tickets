@@ -80,9 +80,13 @@
             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-2 lg:grid-cols-4 gap-8">
                 @forelse($eventos as $evento)
                 @php
-                $url = $evento->has_seats
-                ? route('eventos.checkout-seats', $evento)
-                : route('eventos.show', $evento);
+                if ($evento->es_privado) {
+                    $url = route('eventos.invitacion', ['slug' => $evento->slug]);
+                } elseif ($evento->has_seats) {
+                    $url = route('eventos.checkout-seats', $evento);
+                } else {
+                    $url = route('eventos.show', $evento);
+                }
                 @endphp
 
                 <a href="{{ $url }}"
@@ -103,9 +107,15 @@
                                          ->locale('es')
                                          ->translatedFormat('d M Y') }}
                             </span>
+                            @if($evento->es_privado)
+                            <span class="text-purple-600 font-bold text-lg">
+                                Con Invitación
+                            </span>
+                            @else
                             <span class="text-purple-600 font-bold text-lg">
                                 ${{ number_format($evento->entradas->min('precio'), 0, ',', '.') }}
                             </span>
+                            @endif
                         </div>
                     </div>
                 </a>

@@ -273,7 +273,7 @@
         ->name('orders.thankyou');
 
     // Ruta para el formulario público de invitaciones
-    Route::get('/eventos/{slug}/invitacion', PublicInvitationForm::class);
+    Route::get('/eventos/{slug}/invitacion', PublicInvitationForm::class)->name('eventos.invitacion');
 
     // Ruta para confirmar registro
     // Ruta para confirmar registro (ahora acepta el ID)
