@@ -88,7 +88,7 @@
                 <a href="{{ $url }}"
                     class="evento-card bg-white rounded-2xl overflow-hidden shadow-lg border border-gray-100 transition-transform duration-300 hover:-translate-y-2 hover:shadow-xl">
                     <div class="evento-img w-full h-60 sm:h-72 md:h-80 lg:h-96 overflow-hidden bg-black flex items-center justify-center">
-                        <img src="{{ asset('storage/' . $evento->imagen) }}"
+                        <img src="{{ url('storage/' . $evento->imagen) }}"
                             alt="{{ $evento->nombre }}"
                             class="w-full h-full object-cover object-center" />
                     </div>
