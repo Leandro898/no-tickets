@@ -56,58 +56,6 @@ class EventoResource extends Resource
             Hidden::make('has_seats')
                 ->default(fn() => request()->boolean('has_seats'))
                 ->dehydrated(true),
-            Section::make('Datos principales')
-                ->description('Completa la información general del evento.')
-                ->schema([
-                    TextInput::make('nombre')
-                        ->label('Título del Evento')
-                        ->required()
-                        ->extraAttributes(['class' => 'input-brand'])
-                        ->validationAttribute('Título del evento')
-                        ->validationMessages([
-                            'required' => 'Por favor, ingresa el :attribute.',
-                            'unique'   => 'El :attribute ya está registrado.',
-                        ]),
-
-                    TextInput::make('ubicacion')
-                        ->label('Ubicación')
-                        ->placeholder('Agrega aquí la ubicación del evento. Ejemplo: nombre del lugar, dirección, ciudad, etc.')
-                        ->columnSpanFull()
-                        ->required()
-                        ->extraAttributes(['class' => 'input-brand'])
-                        ->validationMessages([
-                            'required' => 'Por favor, ingresa la :attribute.',
-                            'unique'   => 'El :attribute ya está registrado.',
-                        ]),
-
-                    Grid::make(2)->schema([
-                        DateTimePicker::make('fecha_inicio')
-                            ->label('Fecha y Hora de Inicio')
-                            ->required()
-                            ->seconds(false)
-                            ->native(false)
-                            ->extraAttributes(['class' => 'input-brand'])
-                            ->validationMessages([
-                                'required' => 'Por favor, ingresa la :attribute.',
-                            ])
-                            ->displayFormat('d/m/Y H:i'),
-
-                        DateTimePicker::make('fecha_fin')
-                            ->required()
-                            ->seconds(false)
-                            ->native(false)
-                            ->label('Fecha y Hora de Fin')
-                            ->extraAttributes(['class' => 'input-brand'])
-                            ->validationMessages([
-                                'required' => 'Por favor, ingresa la :attribute.',
-                            ])
-                            ->displayFormat('d/m/Y H:i'),
-                    ])->columns(2),
-                ])
-                ->columnSpanFull()
-                ->icon('heroicon-o-information-circle')
-                ->collapsible(),
-            //->collapsed()
 
             Section::make('Configuración de Invitaciones')
                 ->description('Habilita esta opción para convertir el evento en privado y restringir el acceso con una contraseña y un cupo máximo.')
@@ -116,14 +64,14 @@ class EventoResource extends Resource
                         ->label('¿Evento Privado?')
                         ->reactive()
                         ->helperText('Activa esta opción para que el evento solo sea accesible mediante invitación con una contraseña.'),
-
                     TextInput::make('password_invitacion')
                         ->label('Contraseña de Invitación')
+                        ->password()
+                        ->revealable(true)
                         ->required(fn(callable $get) => $get('es_privado'))
                         ->extraAttributes(['class' => 'input-brand'])
                         ->visible(fn(callable $get) => $get('es_privado'))
                         ->helperText('Esta contraseña se solicitará a tus invitados para registrarse.'),
-
                     TextInput::make('cupo_invitaciones')
                         ->label('Cupo Máximo de Invitados')
                         ->numeric()
@@ -136,45 +84,56 @@ class EventoResource extends Resource
                 ])
                 ->icon('heroicon-o-lock-closed')
                 ->collapsible()
-                ->collapsed(),
+                ->collapsed(false),
 
-            // Section::make('Restricciones y requisitos')
-            //     ->description('Configura los requisitos para los asistentes.')
-            //     ->schema([
-            //         // 1) Toggle para habilitar edad mínima
-            //         Toggle::make('restringir_edad')
-            //             ->label('¿Restringir por edad mínima?')
-            //             ->reactive(),  // importante para que los campos dependientes reaccionen
-
-            //         // 2) Campos numéricos, sólo visibles si el toggle está activo
-            //         Grid::make(2)
-            //             ->schema([
-            //                 TextInput::make('edad_min_hombres')
-            //                     ->label('Edad mínima Hombres')
-            //                     ->numeric()
-            //                     ->minValue(0)
-            //                     ->default(18)
-            //                     ->visible(fn(callable $get) => $get('restringir_edad')),
-
-            //                 TextInput::make('edad_min_mujeres')
-            //                     ->label('Edad mínima Mujeres')
-            //                     ->numeric()
-            //                     ->minValue(0)
-            //                     ->default(18)
-            //                     ->visible(fn(callable $get) => $get('restringir_edad')),
-            //             ])
-            //             ->columns(2)
-            //             ->columnSpanFull(),
-
-            //         // 3) Toggle para requerir DNI
-            //         Toggle::make('requerir_dni')
-            //             ->label('¿Requerir DNI para la compra?')
-            //             ->helperText('Tus asistentes deberán ingresar su DNI al comprar.')
-            //             ->inline(false),
-            //     ])
-            //     ->icon('heroicon-o-identification')
-            //     ->collapsible()
-            //     ->collapsed(),
+            Section::make('Datos principales')
+                ->description('Completa la información general del evento.')
+                ->schema([
+                    TextInput::make('nombre')
+                        ->label('Título del Evento')
+                        ->required()
+                        ->extraAttributes(['class' => 'input-brand'])
+                        ->validationAttribute('Título del evento')
+                        ->validationMessages([
+                            'required' => 'Por favor, ingresa el :attribute.',
+                            'unique'   => 'El :attribute ya está registrado.',
+                        ]),
+                    TextInput::make('ubicacion')
+                        ->label('Ubicación')
+                        ->placeholder('Agrega aquí la ubicación del evento. Ejemplo: nombre del lugar, dirección, ciudad, etc.')
+                        ->columnSpanFull()
+                        ->required()
+                        ->extraAttributes(['class' => 'input-brand'])
+                        ->validationMessages([
+                            'required' => 'Por favor, ingresa la :attribute.',
+                            'unique'   => 'El :attribute ya está registrado.',
+                        ]),
+                    Grid::make(2)->schema([
+                        DateTimePicker::make('fecha_inicio')
+                            ->label('Fecha y Hora de Inicio')
+                            ->required()
+                            ->seconds(false)
+                            ->native(false)
+                            ->extraAttributes(['class' => 'input-brand'])
+                            ->validationMessages([
+                                'required' => 'Por favor, ingresa la :attribute.',
+                            ])
+                            ->displayFormat('d/m/Y H:i'),
+                        DateTimePicker::make('fecha_fin')
+                            ->required()
+                            ->seconds(false)
+                            ->native(false)
+                            ->label('Fecha y Hora de Fin')
+                            ->extraAttributes(['class' => 'input-brand'])
+                            ->validationMessages([
+                                'required' => 'Por favor, ingresa la :attribute.',
+                            ])
+                            ->displayFormat('d/m/Y H:i'),
+                    ])->columns(2),
+                ])
+                ->icon('heroicon-o-information-circle')
+                ->collapsible()
+                ->collapsed(true),
 
             Section::make('Presentación')
                 ->description('Una buena descripción y banner aumentan la conversión.')
@@ -190,7 +149,6 @@ class EventoResource extends Resource
                             'required' => 'Por favor, ingresa la :attribute.',
                             'unique'   => 'El :attribute ya está registrado.',
                         ]),
-
                     FileUpload::make('imagen')
                         ->label('Banner (imagen) del evento')
                         ->placeholder('Arrastra y suelta el banner o haz clic para buscarlo')
@@ -208,19 +166,17 @@ class EventoResource extends Resource
                 ])
                 ->icon('heroicon-o-photo')
                 ->collapsible()
-                ->collapsed(),
+                ->collapsed(true),
 
             Hidden::make('estado')
                 ->default(fn() => 'activo')
                 ->dehydrated(true),
-
             Hidden::make('organizador_id')
                 ->default(fn() => auth()->id())
                 ->required()
                 ->dehydrated(true),
         ]);
     }
-
 
 
     public static function table(Table $table): Table
