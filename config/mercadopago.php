@@ -1,17 +1,19 @@
 <?php
 
+$isProduction = env('APP_ENV') === 'production';
+
 return [
 
-    // Credenciales para iniciar el flujo OAuth (para obtener access_token del vendedor)
-    'client_id' => env('MP_CLIENT_ID'),
-    'client_secret' => env('MP_CLIENT_SECRET'),
+    // Credenciales para iniciar el flujo OAuth
+    'client_id' => $isProduction ? env('MP_CLIENT_ID_PROD') : env('MP_CLIENT_ID_SANDBOX'),
+    'client_secret' => $isProduction ? env('MP_CLIENT_SECRET_PROD') : env('MP_CLIENT_SECRET_SANDBOX'),
     'redirect_uri' => env('MP_REDIRECT_URI'),
 
-    // Configuración opcional para plataforma (si vas a hacer pagos como plataforma)
-    'platform_user_id' => env('MP_PLATFORM_USER_ID'),
-    'platform_access_token' => env('MERCADO_PAGO_ACCESS_TOKEN'),
-    'public_key' => env('MP_PUBLIC_KEY'),
+    // Configuración para plataforma
+    'platform_user_id' => $isProduction ? env('MP_PLATFORM_USER_ID_PROD') : env('MP_PLATFORM_USER_ID_SANDBOX'),
+    'platform_access_token' => $isProduction ? env('MERCADO_PAGO_ACCESS_TOKEN_PROD') : env('MERCADO_PAGO_ACCESS_TOKEN_SANDBOX'),
+    'public_key' => $isProduction ? env('MP_PUBLIC_KEY_PROD') : env('MP_PUBLIC_KEY_SANDBOX'),
     'notification_url' => env('MERCADO_PAGO_WEBHOOK_URL'),
-    'sandbox' => env('MERCADO_PAGO_SANDBOX', true),
+    'sandbox' => ! $isProduction, // Se establece en true si no es producción, y false si lo es.
     'platform_fee_percentage' => env('MERCADOPAGO_PLATFORM_FEE_PERCENTAGE', 0.0),
 ];
