@@ -68,4 +68,4 @@
         </section>
     </div>
 
-</div> {{-- Cierre del grid de tarjetas --}}
+</div> {{-- Cierre del grid de tarjetas --}}git 
