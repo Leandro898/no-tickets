@@ -16,10 +16,12 @@ class CreateEvento extends CreateRecord
 
     protected function getRedirectUrl(): string
     {
+        if ($this->record->es_privado) {
+            return EventoResource::getUrl('detalles', ['record' => $this->record]);
+        }
+
         return EntradaResource::getUrl('manage-entradas', [
-            // Aquí envías el slug del evento, no el evento_id
             'slug'      => $this->record->slug,
-            // El has_seats irá como query string
             'has_seats' => $this->record->has_seats ? 1 : 0,
         ]);
     }
