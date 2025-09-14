@@ -62,4 +62,10 @@
         /* Ícono más oscuro al hover */
     }
 
+    /* Ajuste para borde de input filament*/
+        /* Probablemente la solución */
+        .fi-sidebar-item .fi-input-wrp-prefix .fi-input-wrp-input {
+            border-top-left-radius: 0 !important;
+            border-bottom-left-radius: 0 !important;
+        }
 }

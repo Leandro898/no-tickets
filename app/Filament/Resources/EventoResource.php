@@ -202,13 +202,13 @@ class EventoResource extends Resource
             ])
             ->filters([
                 // Aquí puedes añadir filtros adicionales, por ejemplo, por estado:
-                SelectFilter::make('estado')
-                    ->options([
-                        'activo' => 'Activo',
-                        'cancelado' => 'Cancelado',
-                        'finalizado' => 'Finalizado',
-                    ])
-                    ->label('Filtrar por Estado'),
+                // SelectFilter::make('estado')
+                //     ->options([
+                //         'activo' => 'Activo',
+                //         'cancelado' => 'Cancelado',
+                //         'finalizado' => 'Finalizado',
+                //     ])
+                //     ->label('Filtrar por Estado'),
 
                 // // Puedes añadir un filtro por organizador si lo necesitas:
                 // // SelectFilter::make('organizador')

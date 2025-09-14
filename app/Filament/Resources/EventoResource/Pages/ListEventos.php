@@ -9,8 +9,6 @@ use Illuminate\Contracts\Support\Htmlable;
 use Filament\Forms\Components\Toggle;
 use function redirect;
 
-
-
 class ListEventos extends ListRecords
 {
     protected static string $resource = EventoResource::class;
