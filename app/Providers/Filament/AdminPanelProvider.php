@@ -31,6 +31,7 @@ use Illuminate\Support\ServiceProvider;
 use Filament\Facades\Filament;
 use App\Filament\Pages\PruebaPanel;
 use App\Filament\Pages\TicketScanner;
+use App\Filament\Widgets\CustomAccountWidget; // Importamos el nuevo widget
 
 class AdminPanelProvider extends PanelProvider
 {
@@ -55,7 +56,7 @@ class AdminPanelProvider extends PanelProvider
             ->discoverWidgets(in: app_path('Filament/Widgets'), for: 'App\\Filament\\Widgets')
             ->widgets([
                 \App\Filament\Widgets\FloatingMenu::class,
-                \Filament\Widgets\AccountWidget::class,
+                CustomAccountWidget::class, // Aquí usamos nuestro widget personalizado
                 \Filament\Widgets\FilamentInfoWidget::class,
             ])
             ->middleware([

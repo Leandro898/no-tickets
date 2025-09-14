@@ -2,19 +2,33 @@
 
 namespace App\Providers;
 
+use App\Http\Responses\LogoutResponse;
+use Filament\Http\Responses\Auth\Contracts\LogoutResponse as LogoutResponseContract;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Facades\URL; // Importa la fachada URL
-use Filament\Support\Assets\Css;
-use Filament\Support\Facades\FilamentAsset;
+use Illuminate\Support\Facades\URL;
 use Filament\Notifications\Notification;
-use Illuminate\Support\Facades\Route;
-use Livewire\Livewire;
-
 
 class AppServiceProvider extends ServiceProvider
 {
-    // ... (método register) ...
+    /**
+     * Registra los servicios de la aplicación.
+     *
+     * @return void
+     */
+    public function register(): void
+    {
+        // Esto le dice a Filament que use nuestra clase de respuesta de logout personalizada.
+        $this->app->bind(
+            LogoutResponseContract::class,
+            LogoutResponse::class
+        );
+    }
 
+    /**
+     * Inicia los servicios de la aplicación.
+     *
+     * @return void
+     */
     public function boot(): void
     {
         if (env('APP_URL')) {
@@ -25,16 +39,8 @@ class AppServiceProvider extends ServiceProvider
         }
 
         // Registro de la vista personalizada para notificaciones
-        // SIN ESTA CONFIGURACION NO FUNCIONAN LAS NOTIFICACIONES PERSONALIZADAS HIJO DE P... Me costo lograrlo
         Notification::configureUsing(function (Notification $notification): void {
             $notification->view('filament.notifications.notification');
         });
-
-        // ESTA REDIRECCION LA USE PARA FORZAR LAS PRUEBAS Y VER SI LLEGABA LA PETICION AL SERVIDOR. NO ES NECESARIO PORQUE LIVEWIRE YA MANEJA TODO EL FLUJO INTERNAMENTE. PERO LO DEJO COMO RECORDATORIO DE LAS PRUEBAS QUE HICE.
-        // ERAN PRUEBAS PARA QUE FUNCIONE EL BOTON DE SUSPENDER EVENTO
-        // Livewire::setUpdateRoute(function ($handle) {
-        //     return Route::post('/livewire/update', $handle);
-        // });
     }
-
 }
