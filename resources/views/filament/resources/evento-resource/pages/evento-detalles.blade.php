@@ -3,6 +3,17 @@
     {{-- Contenedor Alpine con estado --}}
     <div x-data="{ mostrarModal: false, mostrarToast: false }">
 
+    {{-- Boton para regresar --}}
+            <div class="flex justify-end items-center gap-2 mb-4">
+                <x-filament::button
+                    tag="a"
+                    :href="$urlVolver"
+                    icon="heroicon-o-arrow-left"
+                    color="primary">
+                    Regresar a lista de eventos
+                </x-filament::button>
+            </div>
+            
         {{-- CONTENIDO PRINCIPAL --}}
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
             {{-- RECAUDACIÓN GLOBAL --}}

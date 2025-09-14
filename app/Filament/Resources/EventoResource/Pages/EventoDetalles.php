@@ -6,11 +6,15 @@ use App\Filament\Resources\EventoResource;
 use App\Jobs\RefundMercadoPagoPayment;
 use App\Models\PurchasedTicket;
 use Filament\Notifications\Notification;
-use Filament\Pages\Actions\Action;
+//use Filament\Pages\Actions\Action;
 use Filament\Resources\Pages\ViewRecord;
+use Filament\Actions;
+use Filament\Actions\Action;
 
 class EventoDetalles extends ViewRecord
 {
+    public string $urlVolver;
+
     protected static string $resource = EventoResource::class;
     protected static string $view     = 'filament.resources.evento-resource.pages.evento-detalles';
 
@@ -26,6 +30,7 @@ class EventoDetalles extends ViewRecord
     public function mount($record): void
     {
         parent::mount($record);
+        $this->urlVolver = EventoResource::getUrl('index');
 
         // Cálculos de recaudación y tickets
         $this->recaudacionTotal = $this->record
@@ -134,33 +139,6 @@ class EventoDetalles extends ViewRecord
             ->send();
 
         $this->redirect(self::getResource()::getUrl('index'));
-    }
-
-    /**
-     * Botones de acción en la parte superior derecha
-     */
-    protected function getActions(): array
-    {
-        return [
-            Action::make('copiarLink')
-                ->label('Copiar link')
-                ->icon('heroicon-o-link')
-                ->modalHeading('Link del evento')
-                ->modalContent(view('filament.resources.evento-resource.pages.partials.copiar-link', [
-                    'record' => $this->record,
-                ]))
-                ->modalWidth('md')
-                ->modalCloseButton()
-                ->modalSubmitActionLabel('Copiar al portapapeles')
-                ->action(function (): void {
-                    // Lógica de copia si fuera necesaria
-                }),
-
-            Action::make('Volver')
-                ->label('Volver')
-                ->url(EventoResource::getUrl('index'))
-                ->icon('heroicon-o-arrow-left'),
-        ];
     }
 
 }
