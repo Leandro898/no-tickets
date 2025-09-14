@@ -9,6 +9,7 @@ use Filament\Actions\Action;
 use Filament\Resources\Pages\CreateRecord;
 use Illuminate\Support\HtmlString;
 use Filament\Forms\Actions;
+use Filament\Notifications\Notification;
 
 class CreateEvento extends CreateRecord
 {
@@ -27,6 +28,13 @@ class CreateEvento extends CreateRecord
     }
 
 
+
+        protected function getCreatedNotification(): ?Notification
+    {
+        return Notification::make()
+            ->title('Evento Creado')
+            ->success();
+    }
 
     public function getBreadcrumbs(): array
     {
