@@ -136,6 +136,9 @@ class EventoDetalles extends ViewRecord
         $this->redirect(self::getResource()::getUrl('index'));
     }
 
+    /**
+     * Botones de acción en la parte superior derecha
+     */
     protected function getActions(): array
     {
         return [
@@ -152,6 +155,12 @@ class EventoDetalles extends ViewRecord
                 ->action(function (): void {
                     // Lógica de copia si fuera necesaria
                 }),
+
+            Action::make('Volver')
+                ->label('Volver')
+                ->url(EventoResource::getUrl('index'))
+                ->icon('heroicon-o-arrow-left'),
         ];
     }
+
 }

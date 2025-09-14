@@ -5,12 +5,6 @@
 
         {{-- CONTENIDO PRINCIPAL --}}
         <div class="container mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
-            <x-slot name="header">
-                <h2 class="font-semibold text-2xl text-gray-900 leading-tight">
-                    {{ $record->nombre }}
-                </h2>
-            </x-slot>
-
             {{-- RECAUDACIÓN GLOBAL --}}
             <div tabindex="0" class="recaudacion-card">
                 <div class="hidden sm:flex items-center justify-between">
@@ -33,9 +27,7 @@
             </div>
 
             {{-- ESPACIADOR --}}
-
             <div class="h-8"></div> {{-- Espaciador de 80px de alto --}}
-
 
             {{-- BOTONES DE ACCIÓN --}}
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -43,41 +35,22 @@
                     class="btn-detalles">
                     Editar evento
                 </x-filament::button>
-
-
-
                 <x-filament::button tag="a" :href="\App\Filament\Resources\EntradaResource\Pages\ManageEntradas::getUrl([
                     'slug' => $record->slug,
                 ])" icon="heroicon-o-pencil" class="btn-detalles">
                     Editar Entradas
                 </x-filament::button>
-
-
-
-
-
-
-
-
-
                 <x-filament::button tag="a" :href="\App\Filament\Resources\EventoResource\Pages\ReportesEvento::getUrl([
                     'record' => $record->slug,
                 ])" icon="heroicon-o-chart-bar"
                     class="btn-detalles">Reportes</x-filament::button>
-
                 <x-filament::button type="button" icon="heroicon-o-link" class="btn-detalles"
                     x-on:click="mostrarModal = true">Copiar link</x-filament::button>
-
                 <x-filament::button tag="a" :href="\App\Filament\Resources\EventoResource\Pages\ListaDigital::getUrl([
                     'record' => $record->slug,
                 ])" icon="heroicon-o-list-bullet"
                     class="btn-detalles">Lista digital</x-filament::button>
-
-                {{-- <x-filament::button type="button" wire:click="suspender">
-                    Suspender evento
-                </x-filament::button> --}}
                 <livewire:suspender-evento :eventoId="$record->id" />
-
             </div>
         </div>
 

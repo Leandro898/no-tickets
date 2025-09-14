@@ -231,6 +231,8 @@ class EventoResource extends Resource
             'detalles'         => EventoDetalles::route('/{record}/detalles'),
             'lista-digital'    => ListaDigital::route('/{record}/lista-digital'),
             'configure-seats' => ConfigureSeats::route('/{record}/asientos'),
+            'view'   => EventoDetalles::route('/{record}'), // El nombre 'view' es importante
+
         ];
     }
 
@@ -258,4 +260,5 @@ class EventoResource extends Resource
         return parent::getEloquentQuery()
             ->where('organizador_id', auth()->id());
     }
+
 }
