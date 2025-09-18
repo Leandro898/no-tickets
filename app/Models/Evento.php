@@ -37,7 +37,8 @@ class Evento extends Model
     ];
 
     protected $casts = [
-        // …otros casts…
+        'fecha_inicio' => 'datetime',
+        'fecha_fin' => 'datetime',
         'has_seats' => 'boolean',
     ];
 

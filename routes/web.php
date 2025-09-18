@@ -38,6 +38,9 @@
     use App\Models\Order;
     use App\Livewire\PublicInvitationForm;
     use App\Models\Evento;
+use App\Livewire\Scanner\EventSelection;
+use App\Livewire\Scanner\ScannerPage;
+
 
     //RUTA DE INICIO CON UN CONTROLADOR PARA PODER HACER CONSULTAS Y TRAER DATOS DE LOS EVENTOS AL FRONT
     Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -286,4 +289,12 @@
 
 
     // ——— aquí ya conectas las rutas “normales” de login/registro/etc
+    Route::middleware(['auth', 'role:productor|admin'])
+        ->prefix('admin')
+        ->name('admin.')
+        ->group(function () {
+            Route::get('scanner/select-event', EventSelection::class)->name('scanner.select-event');
+            Route::get('scanner/scan', ScannerPage::class)->name('scanner.scan');
+        });
+
     require __DIR__ . '/auth.php';

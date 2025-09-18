@@ -125,6 +125,14 @@ class CompraEntradaSplitController extends Controller
             }
 
             $vendorAccessToken = $entrada->evento->organizador->getMercadoPagoAccessToken();
+
+            // ✅ NUEVO: Agregar logs para depuración
+            Log::info('Vendor Access Token recuperado: ' . $vendorAccessToken);
+
+            if (empty($vendorAccessToken)) {
+                throw new Exception('El productor no ha configurado un método de pago en Mercado Pago.');
+            }
+
             $vendorId = $entrada->evento->organizador->mp_user_id;
             $commission = $subtotal * config('mercadopago.platform_fee_percentage');
 
@@ -189,7 +197,7 @@ class CompraEntradaSplitController extends Controller
             Log::error('Error en el proceso de compra: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
-            return redirect()->back()->withErrors(['error' => 'Ocurrió un error al procesar el pago. Por favor, inténtelo de nuevo más tarde.']);
+            return redirect()->back()->withErrors(['error' => 'El productor no ha configurado un método de pago. Por favor, contacta con el organizador del evento para más información.']);
         }
     }
 }

@@ -79,3 +79,11 @@ Route::post(
 Route::post('/eventos/{evento}/purchase-simulated', 
     [SeatReservationController::class, 'purchaseSimulated']
 )->name('api.eventos.purchase-simulated');
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/eventos/{evento}/tickets-for-scanner', [\App\Http\Controllers\Api\EventoTicketsController::class, 'getTicketsForScanner'])
+        ->name('api.eventos.tickets-for-scanner');
+
+    Route::post('/scanner/sync', [\App\Http\Controllers\Api\EventoTicketsController::class, 'syncScans'])
+        ->name('api.scanner.sync');
+});

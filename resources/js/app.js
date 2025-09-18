@@ -1,6 +1,7 @@
 import './bootstrap'
 import { createApp, h } from 'vue'
 import VueKonva from 'vue-konva'
+import './offline-scanner.js';
 
 
 // Toastr
@@ -38,7 +39,7 @@ if (checkoutEl) {
     createApp({
         render: () => h(SeatCheckout, { eventoSlug, purchaseRoute })
     })
-        .use(VueKonva)
-        .mount(checkoutEl)
+    .use(VueKonva)
+    .mount(checkoutEl)
 }
 

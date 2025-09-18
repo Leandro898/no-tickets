@@ -105,6 +105,14 @@ class User extends Authenticatable implements FilamentUser
     }
 
     /**
+     * Relación con los eventos que el usuario organiza.
+     */
+    public function eventos()
+    {
+        return $this->hasMany(\App\Models\Evento::class, 'organizador_id');
+    }
+
+    /**
      * Sobrescribe la notificación de restablecimiento.
      */
     public function sendPasswordResetNotification($token)
