@@ -66,10 +66,6 @@
         @guest
         <nav class="flex md:hidden items-center space-x-4 nav-mobile">
             {{-- Nuevo enlace para productores en mobile --}}
-            <a href="{{ url('/admin/login') }}"
-                class="text-gray-700 hover:text-purple-700 font-medium text-base px-1 py-1 rounded transition-all duration-150">
-                Login Productores
-            </a>
             <a href="{{ route('login') }}"
                 class="text-gray-700 hover:text-purple-700 font-medium text-base px-1 py-1 rounded transition-all duration-150">
                 Ingresar
