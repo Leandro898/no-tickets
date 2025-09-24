@@ -2,307 +2,211 @@
 
 namespace App\Http\Controllers;
 
-use App\Mail\TicketsPurchasedMail;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Http\Request;
-use MercadoPago\MercadoPagoConfig;
-use MercadoPago\Client\Preference\PreferenceClient;
-use MercadoPago\Client\Payment\PaymentClient;
-use MercadoPago\Exceptions\MPApiException;
-use Illuminate\Support\Facades\Log;
-use Carbon\Carbon;
-use MercadoPago\Resources\Preference;
-use App\Models\Entrada;
+use App\Models\Evento;
 use App\Models\Order;
 use App\Models\PurchasedTicket;
-use App\Models\User;
+use Illuminate\Http\Request;
+use MercadoPago\MercadoPagoConfig;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use App\Mail\TicketsPurchasedMail;
 use Illuminate\Support\Facades\DB;
-use SimpleSoftwareIO\QrCode\Facades\QrCode;
-use Illuminate\Support\Facades\Storage;
-use Illuminate\Support\Str;
-use Illuminate\Support\Facades\Auth;
-use GuzzleHttp\Client;
-use Illuminate\Support\Facades\Password;
-use App\Mail\PurchaseWelcomeMail;
-use Illuminate\Support\Facades\URL;
-use App\Models\MagicLink;
-use App\Notifications\MagicLinkLogin;
+use MercadoPago\Client\MerchantOrder\MerchantOrderClient;
+use MercadoPago\Client\Payment\PaymentClient;
 use Exception;
-use Swift_SmtpTransport;
-
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class MercadoPagoController extends Controller
 {
+    /**
+     * @var \MercadoPago\Client\Payment\PaymentClient
+     */
+    private $client;
+
+    /**
+     * @var \MercadoPago\Client\Payment\PaymentClient
+     */
+    private $paymentClient;
+
+    /**
+     * @var \MercadoPago\Client\MerchantOrder\MerchantOrderClient
+     */
+    private $merchantOrderClient;
+
     public function __construct()
     {
-        // NOTA: Para el Split Payment, el Access Token se setea dinámicamente
-        // en el controlador de la compra (CompraEntradaSplitController)
-        // en lugar de leerlo aquí desde la configuración.
+        MercadoPagoConfig::setAccessToken(config('services.mercadopago.platform_access_token'));
+        $this->client = new PaymentClient();
+        $this->paymentClient = new PaymentClient();
+        $this->merchantOrderClient = new MerchantOrderClient();
     }
 
     /**
-     * Crea una preferencia de pago en Mercado Pago con fee para la plataforma.
-     *
-     * @param string $accessToken El access token del vendedor.
-     * @param array $items Los items de la preferencia.
-     * @param array $payer Los datos del comprador.
-     * @param int $orderId El ID de la orden en tu base de datos.
-     * @param array $backUrls Las URLs de retorno.
-     * @param float $commission La comisión de la plataforma.
-     * @param float $totalAmount El monto total de la compra.
-     * @return object La preferencia de Mercado Pago creada.
-     */
-    public function createPreference(
-        string $accessToken,
-        array $items,
-        array $payer,
-        int $orderId,
-        array $backUrls,
-        float $commission,
-        float $totalAmount
-    ) {
-        try {
-            // Inicializa la configuración de Mercado Pago con el access token del vendedor
-            MercadoPagoConfig::setAccessToken($accessToken);
-            $client = new PreferenceClient();
-
-            // Usamos un valor fijo de 150.00 para la comisión de la plataforma.
-            // Esto sobrescribe cualquier valor pasado en el parámetro $commission.
-            $fixedCommission = 150.0;
-
-            $preference = $client->create([
-                "items" => $items,
-                "payer" => $payer,
-                "back_urls" => $backUrls,
-                "auto_return" => "approved",
-                "notification_url" => config('app.url') . "/api/mercadopago/webhook",
-                "statement_descriptor" => "ENTRADAS",
-                "external_reference" => (string) $orderId,
-                "binary_mode" => false,
-                "marketplace_fee" => $fixedCommission,
-            ]);
-
-            return $preference;
-        } catch (MPApiException $e) {
-            throw new Exception("Error de API de Mercado Pago: " . $e->getMessage());
-        } catch (Exception $e) {
-            throw new Exception("Error general: " . $e->getMessage());
-        }
-    }
-
-    /**
-     * Maneja las notificaciones de webhook de Mercado Pago.
-     * Esta es la URL a la que Mercado Pago enviará actualizaciones de pago.
-     * La ruta asociada a este método será POST /api/mercadopago/webhook.
+     * Procesa los webhooks de Mercado Pago.
+     * @param Request $request
      */
     public function handleWebhook(Request $request)
     {
-        // Extraemos el ID del pago
-        $paymentId = null;
+        Log::info('Webhook de Mercado Pago recibido.', $request->all());
+
         $topic = $request->input('topic');
-        $type = $request->input('type');
-
-        if ($topic === 'payment' && $request->has('id')) {
-            $paymentId = $request->input('id');
-        } elseif (in_array($type, ['payment', 'created_payment', 'updated_payment']) && $request->input('data.id')) {
-            $paymentId = $request->input('data.id');
-        } elseif ($request->has('action') && Str::startsWith($request->input('action'), 'payment.') && $request->input('data.id')) {
-            $paymentId = $request->input('data.id');
-        }
-
-        if (!$paymentId) {
-            return response()->json(['status' => 'ignored'], 200);
-        }
+        $order = null;
+        $orderId = null;
 
         try {
-            // Este es el cambio clave: para obtener los detalles del pago,
-            // debemos usar el Access Token de la plataforma, no el del vendedor.
-            // Lo volvemos a setear para asegurarnos de que el cliente de pago
-            // use la credencial correcta.
-            MercadoPagoConfig::setAccessToken(config('mercadopago.platform_access_token'));
-            $payment = (new PaymentClient())->get($paymentId);
+            DB::transaction(function () use ($request, $topic, &$order, &$orderId) {
+                $mercadopagoId = $request->input('id');
 
-            DB::transaction(function () use ($payment) {
-                $order = Order::lockForUpdate()
-                    ->where('id', $payment->external_reference)
-                    ->first();
-
-                if (!$order) {
+                if (!$mercadopagoId) {
+                    Log::warning('ID de Mercado Pago no recibido en el webhook.');
                     return;
                 }
 
-                // Actualizo estado interno si ha cambiado
-                $newStatus = $this->mapMercadoPagoStatusToOrderStatus($payment->status);
-                if ($order->payment_status !== $newStatus) {
-                    $order->update([
-                        'payment_status' => $newStatus,
-                        'mp_payment_id' => $payment->id,
-                    ]);
+                if ($topic === 'merchant_order') {
+                    Log::info("Webhook de merchant_order recibido.", ['mercadopago_id' => $mercadopagoId]);
+                    try {
+                        $merchantOrder = $this->merchantOrderClient->get($mercadopagoId);
+                        $orderId = $merchantOrder->external_reference;
+                        Log::info("External reference encontrado en merchant_order.", ['order_id' => $orderId]);
+                        $order = Order::find($orderId);
+                    } catch (Exception $e) {
+                        Log::error("Error al obtener merchant_order de la API de Mercado Pago. Verifique el access token y los permisos.", [
+                            'exception' => $e->getMessage(),
+                            'mercadopago_id' => $mercadopagoId,
+                            'trace' => $e->getTraceAsString()
+                        ]);
+                        // Devolver para salir de la transacción y no procesar más
+                        return;
+                    }
+                } elseif ($topic === 'payment') {
+                    Log::info("Webhook de payment recibido.", ['mercadopago_id' => $mercadopagoId]);
+                    try {
+                        $payment = $this->paymentClient->get($mercadopagoId);
+                        $orderId = $payment->external_reference;
+                        Log::info("External reference encontrado en payment.", ['order_id' => $orderId]);
+                        $order = Order::find($orderId);
+                    } catch (Exception $e) {
+                        Log::error("Error al obtener payment de la API de Mercado Pago. Verifique el access token y los permisos.", [
+                            'exception' => $e->getMessage(),
+                            'mercadopago_id' => $mercadopagoId,
+                            'trace' => $e->getTraceAsString()
+                        ]);
+                        // Devolver para salir de la transacción y no procesar más
+                        return;
+                    }
                 }
 
-                // Si se aprobó y aún no hay tickets, generarlos
-                if ($newStatus === 'approved' && !$order->purchasedTickets()->exists()) {
-                    $itemsData = json_decode($order->items_data, true);
+                if (!$order) {
+                    Log::warning('Orden no encontrada en la base de datos.', ['id_recibido' => $mercadopagoId, 'order_id_buscado' => $orderId, 'topic' => $topic]);
+                    return;
+                }
 
-                    foreach ($itemsData as $item) {
-                        $entrada = Entrada::find($item['entrada_id']);
+                // Si la orden ya está aprobada, no hacemos nada para evitar duplicados.
+                if ($order->payment_status === 'approved') {
+                    Log::info("Orden ya procesada y aprobada. No se requiere acción.", ['order_id' => $order->id]);
+                    return;
+                }
 
-                        for ($i = 0; $i < $item['cantidad']; $i++) {
-                            // Generar código único y QR
-                            $uuid = (string) Str::uuid();
-                            $qrPath = "qrcodes/{$uuid}.png";
-
-                            Storage::disk('public')->put(
-                                $qrPath,
-                                QrCode::format('png')->size(300)->margin(4)->generate($uuid)
-                            );
-
-                            // Crear el registro en BD
-                            $ticket = PurchasedTicket::create([
-                                'order_id' => $order->id,
-                                'entrada_id' => $entrada->id,
-                                'unique_code' => $uuid,
-                                'short_code' => $uuid,
-                                'qr_path' => $qrPath,
-                                'status' => 'valid',
-                                'buyer_name' => $order->buyer_full_name,
-                                'ticket_type' => $entrada->nombre,
-                            ]);
-
-                            // Generar y guardar el PDF
-                            $pdf = \PDF::loadView('tickets.pdf', [
-                                'ticket' => $ticket,
-                                'order' => $order,
-                            ]);
-
-                            $filename = "entrada-{$ticket->short_code}.pdf";
-                            $fullPath = storage_path("app/private/tickets/{$filename}");
-
-                            if (!file_exists(dirname($fullPath))) {
-                                mkdir(dirname($fullPath), 0755, true);
-                            }
-
-                            $pdf->save($fullPath);
-                            $ticket->update(['pdf_path' => "tickets/{$filename}"]);
-                        }
-
-                        // Reducir stock
-                        $entrada->decrement('stock_actual', $item['cantidad']);
+                // Procesar la orden
+                if ($topic === 'payment' && isset($payment) && $payment->status === 'approved') {
+                    $order->payment_status = 'approved';
+                    $order->mp_payment_id = $mercadopagoId;
+                    $order->save();
+                    $this->generateAndEmailTickets($order);
+                } elseif ($topic === 'merchant_order' && isset($merchantOrder) && $merchantOrder->status === 'closed') {
+                    // La orden de comerciante está cerrada, lo que implica que el pago ha sido aprobado.
+                    // Verificamos si ya tenemos el payment_id para no volver a procesar.
+                    if (!$order->mp_payment_id && !empty($merchantOrder->payments) && isset($merchantOrder->payments[0]->id)) {
+                        $order->mp_payment_id = $merchantOrder->payments[0]->id;
+                        $order->payment_status = 'approved';
+                        $order->save();
+                        $this->generateAndEmailTickets($order);
                     }
                 }
             });
-
-            return response()->json(['status' => 'success'], 200);
-        } catch (MPApiException $e) {
-            return response()->json(['status' => 'error', 'message' => 'MP API error'], 500);
+            Log::info("Webhook procesado exitosamente.", ['order_id' => $orderId]);
+            return response()->json(['status' => 'ok']);
         } catch (\Exception $e) {
-            return response()->json(['status' => 'error', 'message' => 'Internal error'], 500);
+            Log::error('Error al procesar el webhook de Mercado Pago.', [
+                'exception' => $e->getMessage(),
+                'order_id' => $orderId ?? 'N/A',
+                'trace' => $e->getTraceAsString()
+            ]);
+            return response()->json(['status' => 'error'], 500);
         }
     }
-
 
     /**
-     * Mapea el estado de pago de Mercado Pago a un estado de orden interno.
-     * Puedes personalizar estos estados según tu modelo de Order.
+     * @param Order $order
+     * @return void
      */
-    private function mapMercadoPagoStatusToOrderStatus($mpStatus): string
+    private function generateAndEmailTickets(Order $order)
     {
-        switch ($mpStatus) {
-            case 'approved':
-                return 'approved';
-            case 'pending':
-            case 'in_process':
-            case 'in_mediation':
-                return 'pending';
-            case 'rejected':
-            case 'cancelled':
-            case 'refunded':
-            case 'charged_back':
-                return 'cancelled';
-            default:
-                return 'unknown';
+        Log::info("Generando tickets para la orden #{$order->id}.");
+
+        // --- CAMBIO IMPORTANTE: Ahora usamos la relación `event()` de la orden para obtener el evento directamente ---
+        // Esto soluciona el error `Undefined method eventos()`
+        $evento = $order->event;
+
+        if (!$evento) {
+            Log::error("No se encontró el evento para la orden #{$order->id}.");
+            return;
         }
+
+        $ticketsCount = $order->tickets_count ?? 1;
+        $ticketsDataForEmail = [];
+
+        for ($i = 0; $i < $ticketsCount; $i++) {
+            $unique_code = substr(strtoupper(md5(uniqid(mt_rand(), true))), 0, 10);
+
+            $ticket = PurchasedTicket::create([
+                'order_id' => $order->id,
+                'entrada_id' => $order->event_id, // Usamos el event_id de la orden
+                'unique_code' => $unique_code,
+            ]);
+
+            $qrData = route('tickets.validate', ['code' => $unique_code]);
+            $qrSvg = QrCode::size(200)->generate($qrData);
+
+            $ticketsDataForEmail[] = [
+                'id' => $ticket->id,
+                'unique_code' => $unique_code,
+                'nombre_evento' => $evento->nombre,
+                'qr_svg' => $qrSvg,
+                'download_url' => route('tickets.download', ['code' => $unique_code])
+            ];
+        }
+
+        Log::info("Tickets generados. Ahora enviando correo a: {$order->buyer_email}");
+        Mail::to($order->buyer_email)->send(new TicketsPurchasedMail($ticketsDataForEmail, $order));
+        Log::info("Correo de tickets enviado para la orden #{$order->id}.");
     }
 
-    public function success(Request $request, Order $order)
+    /**
+     * Muestra la página de éxito después de un pago aprobado.
+     * @param \Illuminate\Http\Request $request
+     * @return \Illuminate\View\View
+     */
+    public function success(Request $request)
     {
-        // 1️⃣ Refrescar la orden en BD y verificar estado
-        $order->refresh();
-        if ($order->payment_status !== 'approved') {
-            return redirect()
-                ->route('purchase.pending', ['order' => $order->id])
-                ->with('info', 'Estamos procesando tu pago. Te avisaremos cuando esté confirmado.');
-        }
+        // Obtiene el ID de pago de los parámetros de la URL
+        $paymentId = $request->query('payment_id');
 
-        // 2️⃣ Comprobar si es la primera vez que usamos este email
-        $isNew = !User::where('email', $order->buyer_email)->exists();
+        if ($paymentId) {
+            try {
+                // Busca la orden que coincida con el ID de pago
+                $order = Order::where('mp_payment_id', $paymentId)->first();
 
-        // 3️⃣ Crear o recuperar el usuario, con password aleatoria
-        //    para cumplir la restricción NOT NULL en la tabla users
-        $user = User::firstOrCreate(
-            ['email' => $order->buyer_email],
-            [
-                'name' => $order->buyer_full_name,
-                'password' => bcrypt(Str::random(16)),
-            ]
-        );
-
-        // 4️⃣ Envío de correo solo la primera vez que procesamos esta orden
-        if (is_null($order->email_sent_at)) {
-            if ($isNew) {
-                //
-                // —— PRIMERA COMPRA —— envío de bienvenida + enlace para configurar contraseña + tickets
-                //
-                /** @var \Illuminate\Contracts\Auth\PasswordBroker $broker */
-                $broker = Password::broker();
-
-                // 4.1) Generar token y URL de reset de contraseña
-                $token = $broker->createToken($user);
-                $resetUrl = url(route('password.reset', [
-                    'token' => $token,
-                    'email' => $user->email,
-                ], false));
-
-                // 4.2) Enviar el Mailable con los adjuntos PDF y el reset link
-                Mail::to($user->email)
-                    ->queue(new PurchaseWelcomeMail($order, $resetUrl));
-            } else {
-                //
-                // —— COMPRA ADICIONAL —— solo envío de tickets adjuntos
-                //
-
-                $tickets = $order->purchasedTickets; // Collection de PurchasedTicket
-                Mail::to($user->email)
-                    ->queue(new TicketsPurchasedMail($order, $tickets));
+                if ($order && $order->payment_status === 'approved') {
+                    // Si la orden existe y está aprobada, muestra la vista de éxito.
+                    return view('mercadopago.success', ['order' => $order]);
+                }
+            } catch (\Exception $e) {
+                Log::error('Error al procesar la página de éxito de Mercado Pago.', ['exception' => $e]);
             }
-
-            // 4.3) Marcar la orden para no volver a enviar el email
-            $order->update(['email_sent_at' => now()]);
         }
 
-        // 5️⃣ Asignar rol “cliente” si no lo tiene
-        if (!$user->hasRole('cliente')) {
-            $user->assignRole('cliente');
-        }
-
-        // 6️⃣ Loguear al usuario inmediatamente para que acceda a “Mis Entradas”
-        Auth::login($user);
-
-        // 7️⃣ Redirigir al panel de entradas con mensaje de éxito
-        return redirect()
-            ->route('mis-entradas')
-            ->with('success', '¡Compra exitosa! Tus entradas ya están disponibles, y te hemos enviado un enlace para configurar tu contraseña.');
-    }
-
-    public function failure(Request $request, Order $order)
-    {
-        $order->refresh();
-        return view('purchase.failure', compact('order'));
-    }
-
-    public function pending(Request $request, Order $order)
-    {
-        $order->refresh();
-        return view('purchase.pending', compact('order'));
+        // Si el pago no fue exitoso o la orden no se encuentra, muestra un mensaje de error o redirige.
+        return view('mercadopago.failure');
     }
 }

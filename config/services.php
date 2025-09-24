@@ -1,5 +1,7 @@
 <?php
 
+$isProduction = env('APP_ENV') === 'production';
+
 return [
 
     /*
@@ -41,5 +43,28 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Mercado Pago
+    |--------------------------------------------------------------------------
+    |
+    | Aquí se almacenan las credenciales para la integración con Mercado Pago.
+    | La lógica para alternar entre sandbox y producción se basa en APP_ENV.
+    |
+    */
+    'mercadopago' => [
+        // Credenciales para iniciar el flujo OAuth
+        'client_id' => $isProduction ? env('MP_CLIENT_ID_PROD') : env('MP_CLIENT_ID_SANDBOX'),
+        'client_secret' => $isProduction ? env('MP_CLIENT_SECRET_PROD') : env('MP_CLIENT_SECRET_SANDBOX'),
+        'redirect_uri' => env('MP_REDIRECT_URI'),
+
+        // Configuración para plataforma (access token del usuario de plataforma)
+        'platform_user_id' => $isProduction ? env('MP_PLATFORM_USER_ID_PROD') : env('MP_PLATFORM_USER_ID_SANDBOX'),
+        'platform_access_token' => $isProduction ? env('MERCADO_PAGO_ACCESS_TOKEN_PROD') : env('MERCADO_PAGO_ACCESS_TOKEN_SANDBOX'),
+        'public_key' => $isProduction ? env('MP_PUBLIC_KEY_PROD') : env('MP_PUBLIC_KEY_SANDBOX'),
+        'notification_url' => env('MERCADO_PAGO_WEBHOOK_URL'),
+        'sandbox' => !$isProduction, // Se establece en true si no es producción, y false si lo es.
+        'platform_fee_percentage' => env('MERCADOPAGO_PLATFORM_FEE_PERCENTAGE', 0.0),
+    ],
 
 ];

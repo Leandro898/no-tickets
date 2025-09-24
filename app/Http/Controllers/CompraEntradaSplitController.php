@@ -94,6 +94,36 @@ class CompraEntradaSplitController extends Controller
             return redirect()->route('home')->withErrors(['error' => 'No se encontraron datos de compra en la sesión.']);
         }
 
+        // ✅ MODIFICACIÓN CLAVE: Creación de la orden fuera de la transacción para evitar race conditions
+        $entrada = Entrada::find($compra['entrada_id']);
+        if (!$entrada || !$entrada->evento || !$entrada->evento->organizador) {
+            // Manejamos el error si no se encuentra la entrada antes de continuar
+            return redirect()->back()->withErrors(['error' => 'No se pudo procesar la compra.']);
+        }
+
+        $subtotal = $entrada->precio * $compra['cantidad'];
+        $commission = $subtotal * config('mercadopago.platform_fee_percentage');
+
+        $order = Order::create([
+            'buyer_full_name' => $datosCompra['nombre'],
+            'buyer_email' => $datosCompra['email'],
+            'subtotal' => $subtotal,
+            'commission' => $commission,
+            'total_amount' => $subtotal,
+            'event_id' => $entrada->evento_id,
+            'seller_user_id' => $entrada->evento->organizador->id,
+            'payment_status' => 'pending',
+            'tickets_count' => $compra['cantidad'],
+            'items_data' => json_encode([
+                [
+                    'entrada_id' => $entrada->id,
+                    'cantidad' => $compra['cantidad'],
+                    'nombre' => $entrada->nombre,
+                    'precio' => $entrada->precio,
+                ],
+            ]),
+        ]);
+
         // Usamos una transacción para garantizar la integridad de los datos
         DB::beginTransaction();
 
@@ -101,59 +131,20 @@ class CompraEntradaSplitController extends Controller
             $entrada = Entrada::lockForUpdate()->find($compra['entrada_id']);
 
             if (!$entrada) {
-                // Si la entrada no existe o ha sido eliminada.
                 throw new Exception('La entrada seleccionada no es válida.');
             }
 
-            // **MODIFICACIÓN CLAVE**: Volvemos a validar el stock justo antes de descontarlo.
-            // Esto previene race conditions (múltiples usuarios comprando al mismo tiempo).
             if ($compra['cantidad'] > $entrada->stock_actual) {
                 throw new Exception('No hay stock suficiente disponible en este momento. Por favor, intente con una cantidad menor.');
             }
 
-            // **MODIFICACIÓN CLAVE**: Descontamos el stock actual de la entrada
-            $entrada->stock_actual -= $compra['cantidad'];
-            $entrada->save();
-
-            // Continuamos con la lógica de creación de la orden
-            $subtotal = $entrada->precio * $compra['cantidad'];
-
-            $entrada->load('evento.organizador');
-
-            if (!$entrada || !$entrada->evento || !$entrada->evento->organizador) {
-                throw new Exception('No se pudo procesar la compra.');
-            }
-
             $vendorAccessToken = $entrada->evento->organizador->getMercadoPagoAccessToken();
 
-            // ✅ NUEVO: Agregar logs para depuración
             Log::info('Vendor Access Token recuperado: ' . $vendorAccessToken);
 
             if (empty($vendorAccessToken)) {
                 throw new Exception('El productor no ha configurado un método de pago en Mercado Pago.');
             }
-
-            $vendorId = $entrada->evento->organizador->mp_user_id;
-            $commission = $subtotal * config('mercadopago.platform_fee_percentage');
-
-            $order = Order::create([
-                'buyer_full_name' => $datosCompra['nombre'],
-                'buyer_email' => $datosCompra['email'],
-                'subtotal' => $subtotal,
-                'commission' => $commission,
-                'total_amount' => $subtotal,
-                'event_id' => $entrada->evento_id,
-                'seller_user_id' => $entrada->evento->organizador->id,
-                'payment_status' => 'pending',
-                'items_data' => json_encode([
-                    [
-                        'entrada_id' => $entrada->id,
-                        'cantidad' => $compra['cantidad'],
-                        'nombre' => $entrada->nombre,
-                        'precio' => $entrada->precio,
-                    ],
-                ]),
-            ]);
 
             $items = [
                 [
@@ -178,15 +169,32 @@ class CompraEntradaSplitController extends Controller
                 'pending' => route('purchase.pending', ['order' => $order->id]),
             ];
 
-            $preference = (new MercadoPagoController())->createPreference(
-                $vendorAccessToken,
-                $items,
-                $payer,
-                $order->id,
-                $backUrls,
-                $commission,
-                $subtotal
-            );
+            MercadoPagoConfig::setAccessToken($vendorAccessToken);
+            $client = new PreferenceClient();
+            $preference = $client->create([
+                'items' => $items,
+                'payer' => $payer,
+                'back_urls' => $backUrls,
+                'external_reference' => $order->id,
+                'payment_methods' => [
+                    'excluded_payment_types' => [
+                        ['id' => 'atm']
+                    ],
+                    'installments' => 12
+                ],
+                'auto_return' => 'approved',
+                'notification_url' => route('mercadopago.webhook'),
+                'statement_descriptor' => 'TICKETSPRO',
+                'application_fee' => $commission,
+            ]);
+
+            // ✅ SOLUCIÓN: Ahora guardamos el ID de la preferencia.
+            $order->mp_preference_id = $preference->id;
+            $order->save();
+
+            // Descontamos el stock actual de la entrada
+            $entrada->stock_actual -= $compra['cantidad'];
+            $entrada->save();
 
             DB::commit(); // Confirmar la transacción
             $request->session()->forget(['compra', 'datosCompra']);
@@ -199,5 +207,15 @@ class CompraEntradaSplitController extends Controller
             ]);
             return redirect()->back()->withErrors(['error' => 'El productor no ha configurado un método de pago. Por favor, contacta con el organizador del evento para más información.']);
         }
+    }
+
+    /**
+     * Esta función ya no es necesaria, toda la lógica fue movida a storeDatos.
+     */
+    private function createPreference(string $vendorAccessToken, array $items, array $payer, int $orderId, array $backUrls, float $commission, float $subtotal)
+    {
+        // El código de esta función ha sido movido
+        // a la función storeDatos para garantizar la
+        // sincronización con la base de datos.
     }
 }

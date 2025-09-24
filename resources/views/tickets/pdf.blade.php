@@ -46,6 +46,10 @@
                 margin-bottom: 20px;
             }
 
+            .info {
+                text-align: center;
+            }
+
             .info p {
                 font-size: 14px;
                 margin: 4px 0;
