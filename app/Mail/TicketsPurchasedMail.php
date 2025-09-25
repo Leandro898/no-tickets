@@ -9,7 +9,7 @@ use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Mail\Mailables\Attachment;
 use Illuminate\Queue\SerializesModels;
 use App\Models\Order;
-use App\Models\Ticket;
+use App\Models\PurchasedTicket;
 
 class TicketsPurchasedMail extends Mailable
 {
@@ -23,14 +23,23 @@ class TicketsPurchasedMail extends Mailable
     public $tickets;
 
     /**
+     * The order instance.
+     *
+     * @var Order
+     */
+    public $order;
+
+    /**
      * Create a new message instance.
      *
      * @param array $tickets
+     * @param Order $order
      * @return void
      */
-    public function __construct(array $tickets)
+    public function __construct(array $tickets, Order $order)
     {
         $this->tickets = $tickets;
+        $this->order = $order;
     }
 
     /**
@@ -40,12 +49,10 @@ class TicketsPurchasedMail extends Mailable
      */
     public function envelope(): Envelope
     {
-        // Como pasamos un array de tickets, asumimos que el primer ticket
-        // tiene la informacion del evento.
-        $eventName = $this->tickets[0]['nombre_evento'];
+        $eventName = $this->order->event->nombre;
 
         return new Envelope(
-            subject: 'Tus entradas para el evento ' . $eventName,
+            subject: 'Tus entradas para el evento: ' . $eventName,
         );
     }
 
@@ -56,11 +63,13 @@ class TicketsPurchasedMail extends Mailable
      */
     public function content(): Content
     {
-        // Pasa el array de datos de tickets a la vista del correo
         return new Content(
+            // ✅ AJUSTE CLAVE: El nombre de la vista ahora es 'emails.tickets_purchased'
+            // para que coincida con el nombre de tu archivo `tickets_purchased.blade.php`.
             view: 'emails.tickets_purchased',
             with: [
                 'tickets' => $this->tickets,
+                'order' => $this->order,
             ],
         );
     }
@@ -72,8 +81,8 @@ class TicketsPurchasedMail extends Mailable
      */
     public function attachments(): array
     {
-        // Se ha eliminado la logica de adjuntar PDFs
-        // Ahora el correo se enviara solo como HTML
+        // ✅ EXPLICACIÓN: Como estamos incrustando el QR directamente en la vista con `$message->embed()`,
+        // no es necesario adjuntarlo aquí. Esto asegura que la imagen se vea siempre.
         return [];
     }
 }
