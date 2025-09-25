@@ -4,8 +4,11 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo; // Importar BelongsTo
-use Illuminate\Database\Eloquent\Relations\HasMany; // Importar HasMany
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use App\Models\PurchasedTicket; // ✅ IMPORTACIÓN AGREGADA
+use App\Models\Evento; // ✅ IMPORTACIÓN AGREGADA
+use App\Models\User; // ✅ IMPORTACIÓN AGREGADA
 
 
 class Order extends Model
@@ -18,12 +21,12 @@ class Order extends Model
         'buyer_full_name',
         'buyer_email',
         'buyer_phone',
-        'buyer_dni',        
+        'buyer_dni',
         'total_amount',
         'items_data',
         'payment_status',
         'mp_payment_id',
-        'mp_preference_id',        
+        'mp_preference_id',
     ];
 
     protected $casts = [
@@ -33,7 +36,7 @@ class Order extends Model
     /**
      * Una Orden de Compra tiene muchas Entradas Compradas (PurchasedTicket).
      */
-    public function purchasedTickets(): HasMany // Tipo de retorno explícito
+    public function purchasedTickets(): HasMany
     {
         return $this->hasMany(PurchasedTicket::class);
     }
@@ -41,7 +44,7 @@ class Order extends Model
     /**
      * Una Orden de Compra pertenece a un Evento.
      */
-    public function event(): BelongsTo // Tipo de retorno explícito
+    public function event(): BelongsTo
     {
         return $this->belongsTo(Evento::class, 'event_id');
     }
@@ -49,12 +52,8 @@ class Order extends Model
     /**
      * Relacion de Order con User
      */
-    public function user()
+    public function user(): BelongsTo
     {
         return $this->belongsTo(User::class, 'user_id');
     }
-
-    /**
-     * Relacion de Order con Ticket
-     */
 }

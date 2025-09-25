@@ -42,7 +42,7 @@ class TicketsResendMail extends Mailable
     public function envelope(): Envelope
     {
         return new Envelope(
-            subject: 'Tu entrada para ' . $this->order->event->name,
+            subject: 'Reenvío de tus entradas para el evento ' . $this->order->event->nombre,
         );
     }
 

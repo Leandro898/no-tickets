@@ -71,7 +71,7 @@ class MercadoPagoController extends Controller
                     // Obtenemos los detalles del pago de la API de Mercado Pago.
                     $payment = $this->paymentClient->get($mercadopagoId);
                     $orderId = $payment->external_reference;
-                    Log::info("External reference encontrado en payment.", ['order_id' => $orderId]);
+                    Log::info("External reference encontrado en payment. (desde webhook) ", ['order_id' => $orderId]);
                 } catch (Exception $e) {
                     Log::error("Error al obtener payment de la API de Mercado Pago. Verifique el access token y los permisos.", [
                         'exception' => $e->getMessage(),
@@ -132,6 +132,7 @@ class MercadoPagoController extends Controller
         }
 
         $itemsData = json_decode($order->items_data, true);
+
         if (empty($itemsData)) {
             Log::error("No se encontraron datos de items en la orden #{$order->id}.");
             return;
@@ -142,7 +143,17 @@ class MercadoPagoController extends Controller
             return;
         }
 
-        $ticketsCount = $order->tickets_count ?? 1;
+        $ticketsCount = 0;
+        foreach ($itemsData as $item) {
+            // ✅ Cambio corregido: ahora usa 'cantidad' en lugar de 'quantity'
+            $ticketsCount += $item['cantidad'] ?? 0;
+        }
+
+        if ($ticketsCount === 0) {
+            Log::warning("El conteo de tickets es 0 para la orden #{$order->id}. No se enviarán tickets.");
+            return;
+        }
+
         $ticketsDataForEmail = [];
 
         for ($i = 0; $i < $ticketsCount; $i++) {
@@ -161,7 +172,6 @@ class MercadoPagoController extends Controller
                     ->generate($qrData);
 
                 Storage::disk('public')->put($qrPath, $qrImage);
-                Log::info("QR Code generado y guardado en: " . Storage::disk('public')->path($qrPath));
 
                 // Creamos el registro del ticket en la base de datos.
                 $ticket = PurchasedTicket::create([
@@ -191,8 +201,6 @@ class MercadoPagoController extends Controller
         $existingOrders = Order::where('buyer_email', $order->buyer_email)
             ->where('payment_status', 'approved')
             ->count();
-
-        Log::info("Conteo de órdenes aprobadas para el email '{$order->buyer_email}': {$existingOrders}");
 
         // Si es la primera compra, se podría enviar un email de bienvenida.
         if ($existingOrders === 1) {

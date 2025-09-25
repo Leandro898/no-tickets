@@ -6,8 +6,8 @@ use Livewire\Component;
 use App\Models\PurchasedTicket;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\TicketsResendMail;
-// Ya no necesitamos esta fachada
-// use SimpleSoftwareIO\QrCode\Facades\QrCode;
+use App\Models\Order;
+use Illuminate\Support\Facades\Storage;
 
 class ReenviarTicket extends Component
 {
@@ -21,36 +21,47 @@ class ReenviarTicket extends Component
 
     public function reenviar()
     {
-        // Evita dobles envíos
         if ($this->enviando) {
             return;
         }
+
         $this->enviando = true;
 
-        $ticket = PurchasedTicket::find($this->ticketId);
-        $order = $ticket?->order;
-        $email = $order?->buyer_email;
+        $purchasedTicket = PurchasedTicket::find($this->ticketId);
 
-        if (! $ticket || ! $email || ! $order) {
-            // Error de reenvío
-            $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "Error", message: "No se pudo reenviar.", type: "error" } }))');
-        } else {
-            $qrs = [];
+        if (!$purchasedTicket || !$purchasedTicket->order_id) {
+            $this->enviando = false;
+            $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "Error", message: "El ticket no existe o no tiene una orden asociada.", type: "error" } }))');
+            return;
+        }
 
-            // ✅ SOLUCIÓN FINAL: Creamos una nueva instancia de la clase Generator
-            // Esto evita por completo el contenedor de servicios de Laravel
-            $qrCodeGenerator = new \SimpleSoftwareIO\QrCode\Generator;
+        $orderId = $purchasedTicket->order_id;
 
-            foreach ($order->purchasedTickets as $ticket) {
-                $qrs[$ticket->id] = $qrCodeGenerator->size(300)->format('png')->toDataUrl($ticket->short_code);
+        $order = Order::find($orderId);
+
+        if (!$order || !$order->buyer_email) {
+            $this->enviando = false;
+            $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "Error", message: "No se encontró la orden o el email del comprador.", type: "error" } }))');
+            return;
+        }
+
+        $ticketsDeLaOrden = PurchasedTicket::where('order_id', $order->id)->get();
+
+        $qrs = [];
+
+        if ($ticketsDeLaOrden->isNotEmpty()) {
+            foreach ($ticketsDeLaOrden as $ticket) {
+                // ✅ CAMBIO CLAVE: OBTENEMOS LA URL PÚBLICA DE LA IMAGEN QR YA EXISTENTE
+                $qrs[$ticket->id] = Storage::disk('public')->url($ticket->qr_path);
             }
 
-            // Ahora pasamos el objeto de la orden Y los QRs ya generados
-            Mail::to($email)
+            Mail::to($order->buyer_email)
                 ->send(new TicketsResendMail($order, $qrs));
 
-            // Notifica éxito
             $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "¡Listo!", message: "Entrada reenviada correctamente.", type: "success" } }))');
+        } else {
+            $this->enviando = false;
+            $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "Error", message: "No se encontraron entradas asociadas a esta orden.", type: "error" } }))');
         }
 
         $this->enviando = false;
