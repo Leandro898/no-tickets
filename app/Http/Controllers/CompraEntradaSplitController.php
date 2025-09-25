@@ -34,10 +34,15 @@ class CompraEntradaSplitController extends Controller
      */
     public function store(Request $request, Evento $evento)
     {
+        Log::info('Request data received:', $request->all()); // Log all request data before validation
+
         $data = $request->validate([
             'entrada_id' => 'required|integer|exists:entradas,id',
             'cantidad' => 'required|integer|min:1',
         ]);
+
+        // ✅ Ponga el log aquí para ver los datos del formulario
+        Log::info('Datos del formulario recibidos:', $data);
 
         // Compruebo que la entrada pertenezca al evento y tenga stock
         $entrada = $evento->entradas()->findOrFail($data['entrada_id']);

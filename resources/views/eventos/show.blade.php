@@ -1,8 +1,7 @@
-{{-- resources/views/eventos/show.blade.php --}}
 @extends('layouts.app')
 
 @section('title', $evento->nombre.' – Detalles del Evento')
-@section('body-class', 'bg-gray-50 min-h-screen') {{-- sin scroll forzado --}}
+@section('body-class', 'bg-gray-50 min-h-screen')
 
 @section('content')
 <div class="max-w-7xl mx-auto px-6 py-10">
@@ -50,53 +49,97 @@
         </span>
       </div>
 
-      {{-- Entradas --}}
-      @foreach($evento->entradas as $entrada)
-      @if($entrada->stock_actual > 0)
-      <form action="{{ route('eventos.comprar.split.store', $evento) }}" method="POST" x-data="{ qty: 1 }" class="bg-white p-5 rounded-xl shadow border border-purple-100">
-        @csrf
-        <input type="hidden" name="entrada_id" value="{{ $entrada->id }}">
+      {{-- Componente Alpine.js con estado centralizado --}}
+      <div x-data="{ 
+                entradas: @js($evento->entradas->where('stock_actual', '>', 0)->mapWithKeys(function ($item) {
+                    return [$item['id'] => ['qty' => 1, 'isSubmitting' => false]];
+                })),
+                
+                isSubmitting(entradaId) {
+                    return this.entradas[entradaId].isSubmitting;
+                },
+                incrementQty(entradaId, max) {
+                    this.entradas[entradaId].qty = Math.min(max, this.entradas[entradaId].qty + 1);
+                },
+                decrementQty(entradaId) {
+                    this.entradas[entradaId].qty = Math.max(1, this.entradas[entradaId].qty - 1);
+                },
+                
+                setSubmitting(entradaId) {
+                    console.log('Formulario enviado para entrada ID:', entradaId);
+                    this.entradas[entradaId].isSubmitting = true; 
+                }
+            }">
 
-        {{-- Nombre y precio --}} {{-- Tipo de entrada --}}
-        <div class="flex justify-between mb-1">
-          <div class="mb-4">
-            <span class="font-bold text-gray-800">Tipo de entrada:</span> <span class="font-medium text-gray-600">{{ $entrada->nombre }}</span>
+        {{-- Entradas --}}
+        @foreach($evento->entradas as $entrada)
+        @if($entrada->stock_actual > 0)
+        <form action="{{ route('eventos.comprar.split.store', $evento) }}" method="POST"
+          @submit="setSubmitting({{ $entrada->id }})"
+          class="bg-white p-5 rounded-xl shadow border border-purple-100">
+          @csrf
+
+          {{-- Bloque para mostrar errores de validación --}}
+          @if($errors->any())
+          <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded relative mb-4" role="alert">
+            <strong class="font-bold">¡Error!</strong>
+            <ul class="mt-2 list-disc list-inside">
+              @foreach ($errors->all() as $error)
+              <li>{{ $error }}</li>
+              @endforeach
+            </ul>
           </div>
-          <span class="font-bold">${{ number_format($entrada->precio,0,',','.') }}</span>
-        </div>
+          @endif
 
-        {{-- Stepper cantidad sin modificadores --}}
-        <div class="flex justify-center items-center space-x-4 my-6">
-          <button type="button" @click="qty = Math.max(1, qty - 1)"
-            class="w-10 h-10 bg-purple-100 hover:bg-purple-200 rounded-lg text-purple-700 font-bold text-xl">
-            −
-          </button>
-          <input type="number" name="cantidad" x-model.number="qty"
-            min="1" max="{{ $entrada->stock_actual }}"
-            class="w-16 h-10 text-center border border-gray-300 rounded-lg appearance-none" readonly />
-          <button type="button" @click="qty = Math.min({{ $entrada->stock_actual }}, qty + 1)"
-            class="w-10 h-10 bg-purple-100 hover:bg-purple-200 rounded-lg text-purple-700 font-bold text-xl">
-            +
-          </button>
-        </div>
+          <input type="hidden" name="entrada_id" value="{{ $entrada->id }}">
 
-        {{-- Total y botón Comprar --}}
-        <div class="flex justify-between items-center">
-          <div class="text-gray-700 font-medium">
-            Total:
-            <span class="font-bold" x-text="`$${(qty * {{ $entrada->precio }}).toLocaleString('de-DE')}`"></span>
+          {{-- Nombre y precio --}}
+          <div class="flex justify-between mb-1">
+            <div class="mb-4">
+              <span class="font-bold text-gray-800">Tipo de entrada:</span> <span class="font-medium text-gray-600">{{ $entrada->nombre }}</span>
+            </div>
+            <span class="font-bold">${{ number_format($entrada->precio,0,',','.') }}</span>
           </div>
-          <button type="submit" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-full font-bold">
-            Comprar
-          </button>
+
+          {{-- Stepper cantidad (Correcto: NO se deshabilita) --}}
+          <div class="flex justify-center items-center space-x-4 my-6">
+            <button type="button" @click="decrementQty({{ $entrada->id }})"
+              class="w-10 h-10 bg-purple-100 hover:bg-purple-200 rounded-lg text-purple-700 font-bold text-xl">
+              −
+            </button>
+            <input type="number" name="cantidad" x-model.number="entradas[{{ $entrada->id }}].qty"
+              min="1" max="{{ $entrada->stock_actual }}"
+              class="w-16 h-10 text-center border border-gray-300 rounded-lg appearance-none" />
+            <button type="button" @click="incrementQty({{ $entrada->id }}, {{ $entrada->stock_actual }})"
+              class="w-10 h-10 bg-purple-100 hover:bg-purple-200 rounded-lg text-purple-700 font-bold text-xl">
+              +
+            </button>
+          </div>
+
+          {{-- Total y botón Comprar (Correcto: SÍ se deshabilita localmente) --}}
+          <div class="flex justify-between items-center">
+            <div class="text-gray-700 font-medium">
+              Total:
+              <span class="font-bold" x-text="`$${(entradas[{{ $entrada->id }}].qty * {{ $entrada->precio }}).toLocaleString('de-DE')}`"></span>
+            </div>
+
+            <button type="submit"
+              :disabled="isSubmitting({{ $entrada->id }})"
+              :class="{'bg-gray-400 cursor-not-allowed': isSubmitting({{ $entrada->id }}), 'bg-green-500 hover:bg-green-600': !isSubmitting({{ $entrada->id }})}"
+              class="text-white px-4 py-2 rounded-full font-bold transition-colors duration-200">
+
+              <span x-show="!isSubmitting({{ $entrada->id }})">Comprar</span>
+              <span x-show="isSubmitting({{ $entrada->id }})">Procesando...</span>
+            </button>
+          </div>
+        </form>
+        @else
+        <div class="bg-red-50 text-red-600 rounded-xl p-5 shadow border border-red-100 text-center mb-4">
+          Entradas agotadas para: {{ $entrada->nombre }}.
         </div>
-      </form>
-      @else
-      <div class="bg-red-50 text-red-600 rounded-xl p-5 shadow border border-red-100 text-center mb-4">
-        Entradas agotadas.
+        @endif
+        @endforeach
       </div>
-      @endif
-      @endforeach
 
       {{-- Descripción --}}
       <div class="bg-white p-6 rounded-2xl shadow-lg">
@@ -110,8 +153,33 @@
 @endsection
 
 @push('scripts')
-{{-- Alpine.js para stepper --}}
-<script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+{{-- ⭐️ SOLUCIÓN AL PROBLEMA DE NAVEGACIÓN HACIA ATRÁS ⭐️ --}}
+{{-- Detecta cuando la página se carga desde la caché de historial (bfcache) y resetea el estado isSubmitting de Alpine --}}
+<script>
+  window.addEventListener('pageshow', function(event) {
+    // 'event.persisted' es true si la página fue cargada desde la caché de historial
+    if (event.persisted) {
+      // Buscamos el contenedor principal de Alpine.js
+      const alpineContainer = document.querySelector('[x-data]');
+
+      // Verificamos que Alpine exista y que el contenedor esté presente
+      if (alpineContainer && window.Alpine) {
+        // Obtenemos una referencia a los datos reactivos de Alpine
+        const alpineData = window.Alpine.raw(alpineContainer.__x.$data);
+
+        // Iteramos sobre todas las entradas para resetear el estado de envío
+        for (const id in alpineData.entradas) {
+          if (alpineData.entradas[id].isSubmitting) {
+            alpineData.entradas[id].isSubmitting = false;
+            // Forzamos un re-render del DOM, aunque generalmente Alpine lo hace
+            // con el cambio de estado, esto asegura compatibilidad.
+            // window.Alpine.refresh(alpineContainer); // Opcional, pero a veces útil
+          }
+        }
+      }
+    }
+  });
+</script>
 
 {{-- Contador dinámico --}}
 <script>

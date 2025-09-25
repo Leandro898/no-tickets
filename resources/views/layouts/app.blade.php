@@ -44,8 +44,9 @@
     @livewireScripts {{-- Directiva de Livewire para scripts --}}
     @stack('scripts')
 
-    <!-- Alpine.js para dropdowns y otros componentes -->
-    <script src="//unpkg.com/alpinejs" defer></script>
+    {{-- Alpine.js es inyectado automáticamente por Livewire 3. --}}
+    {{-- No se necesita carga manual. --}}
+
     {{-- Menu flotante --}}
     @include('components.front-floating-menu')
 
