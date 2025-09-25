@@ -8,6 +8,9 @@ use Illuminate\Http\Request;
 
 class TicketController extends Controller
 {
+    /**
+     * Display a listing of the resource.
+     */
     public function misEntradas()
     {
         $user = Auth::user();
@@ -17,6 +20,28 @@ class TicketController extends Controller
         })->with('entrada.evento')->get();
 
         return view('tickets.user', compact('tickets'));
+    }
+
+    /**
+     * Muestra la vista web de un eTicket para escanear.
+     * Ahora con la validación de propiedad por email.
+     */
+    public function showWebView(string $short_code)
+    {
+        // 1. Encontrar el ticket por su short_code.
+        $ticket = PurchasedTicket::with('order', 'entrada.evento')
+            ->where('short_code', $short_code)
+            ->firstOrFail();
+
+        // 2. Validar que el ticket pertenezca al usuario autenticado.
+        // La validación ahora usa el email del usuario para ser consistente
+        // con la función 'misEntradas'.
+        if (Auth::user()->email !== $ticket->order->buyer_email) {
+            abort(403, 'Acceso no autorizado. Este eTicket no te pertenece.');
+        }
+
+        // 3. Si todo es correcto, mostramos la vista.
+        return view('eticket', compact('ticket'));
     }
 
     public function showQr(Request $request, PurchasedTicket $ticket)

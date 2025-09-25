@@ -2,51 +2,73 @@
 
 namespace App\Mail;
 
+use App\Models\Order;
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
-use App\Models\Order;
-use Barryvdh\DomPDF\Facade\Pdf;
 
 class TicketsResendMail extends Mailable
 {
     use Queueable, SerializesModels;
 
+    /**
+     * The order instance.
+     *
+     * @var \App\Models\Order
+     */
     public $order;
 
-    public function __construct(Order $order)
+    /**
+     * The QR codes array.
+     *
+     * @var array
+     */
+    public $qrs;
+
+    /**
+     * Create a new message instance.
+     */
+    public function __construct(Order $order, array $qrs)
     {
         $this->order = $order;
+        $this->qrs = $qrs;
     }
 
-    public function build()
+    /**
+     * Get the message envelope.
+     */
+    public function envelope(): Envelope
     {
-        $email = $this
-            ->subject("Reenvío de entradas – {$this->order->event->nombre} 🎟️")
-            ->view('emails.tickets_resend')
-            ->with(['order' => $this->order]);
+        return new Envelope(
+            subject: 'Tu entrada para ' . $this->order->event->name,
+        );
+    }
 
-        // Nueva carpeta privada para los PDFs
-        $folder = storage_path('app/private/tickets');
+    /**
+     * Get the message content definition.
+     */
+    public function content(): Content
+    {
+        // El mailable ahora solo pasa los datos que recibió.
+        // La lógica de generación de QRs se movió a Livewire.
+        return new Content(
+            view: 'emails.tickets_resend',
+            with: [
+                'order' => $this->order,
+                'qrs' => $this->qrs, // Usa los QRs que ya fueron generados
+            ],
+        );
+    }
 
-        if (!is_dir($folder)) {
-            mkdir($folder, 0775, true);
-        }
-
-        // Por cada ticket, genera (o usa) el PDF y lo adjunta
-        foreach ($this->order->purchasedTickets as $ticket) {
-            $filePath = $folder . "/entrada-{$ticket->short_code}.pdf";
-            if (!file_exists($filePath)) {
-                $pdf = Pdf::loadView('tickets.pdf', ['ticket' => $ticket])
-                    ->setPaper('a4', 'portrait');
-                $pdf->save($filePath);
-            }
-            $email->attach($filePath, [
-                'as'   => "entrada-{$ticket->short_code}.pdf",
-                'mime' => 'application/pdf',
-            ]);
-        }
-
-        return $email;
+    /**
+     * Get the attachments for the message.
+     *
+     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
+     */
+    public function attachments(): array
+    {
+        return [];
     }
 }

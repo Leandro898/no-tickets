@@ -16,6 +16,10 @@ use SimpleSoftwareIO\QrCode\Facades\QrCode;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
+/**
+ * Controlador para manejar la lógica de pagos con Mercado Pago.
+ * Incluye el procesamiento de webhooks y la gestión de la página de éxito.
+ */
 class MercadoPagoController extends Controller
 {
     /**
@@ -25,10 +29,18 @@ class MercadoPagoController extends Controller
 
     public function __construct()
     {
+        // Configura el SDK de Mercado Pago con el Access Token de la plataforma.
         MercadoPagoConfig::setAccessToken(config('services.mercadopago.platform_access_token'));
         $this->paymentClient = new PaymentClient();
     }
 
+    /**
+     * Maneja las notificaciones de webhook enviadas por Mercado Pago.
+     * Este es el método principal para actualizar el estado del pedido.
+     *
+     * @param Request $request
+     * @return \Illuminate\Http\JsonResponse
+     */
     public function handleWebhook(Request $request)
     {
         Log::info('Webhook de Mercado Pago recibido.', $request->all());
@@ -36,12 +48,15 @@ class MercadoPagoController extends Controller
         $topic = $request->input('topic');
         $orderId = null;
 
+        // Validamos que el topic sea 'payment'. Otros topics como 'merchant_order' se omiten.
         if ($topic !== 'payment') {
             Log::info("Webhook de topic '{$topic}' recibido y omitido.", ['id' => $request->input('id')]);
             return response()->json(['status' => 'ok']);
         }
 
         try {
+            // Usamos una transacción de base de datos para asegurar que las operaciones
+            // se ejecuten de manera atómica. Si algo falla, todo se revierte.
             DB::transaction(function () use ($request, &$orderId) {
                 $mercadopagoId = $request->input('id');
 
@@ -53,6 +68,7 @@ class MercadoPagoController extends Controller
                 Log::info("Webhook de payment recibido.", ['mercadopago_id' => $mercadopagoId]);
 
                 try {
+                    // Obtenemos los detalles del pago de la API de Mercado Pago.
                     $payment = $this->paymentClient->get($mercadopagoId);
                     $orderId = $payment->external_reference;
                     Log::info("External reference encontrado en payment.", ['order_id' => $orderId]);
@@ -62,6 +78,7 @@ class MercadoPagoController extends Controller
                         'mercadopago_id' => $mercadopagoId,
                         'trace' => $e->getTraceAsString()
                     ]);
+                    // Relanzamos la excepción para que la transacción se revierta.
                     throw $e;
                 }
 
@@ -72,16 +89,19 @@ class MercadoPagoController extends Controller
                     return;
                 }
 
+                // Verificamos si la orden ya fue procesada para evitar duplicidad.
                 if ($order->payment_status === 'approved') {
                     Log::info("Orden ya procesada y aprobada. No se requiere acción.", ['order_id' => $order->id]);
                     return;
                 }
 
+                // Si el estado del pago es 'approved', actualizamos la orden en nuestra DB.
                 if ($payment->status === 'approved') {
                     $order->payment_status = 'approved';
                     $order->mp_payment_id = $mercadopagoId;
                     $order->save();
-                    $this->generateAndEmailTickets($order);
+                    // Enviamos los emails con los tickets.
+                    $this->sendEmails($order);
                 }
             });
 
@@ -97,13 +117,28 @@ class MercadoPagoController extends Controller
         }
     }
 
-    private function generateAndEmailTickets(Order $order)
+    /**
+     * Genera los tickets, los guarda en la base de datos y envía los correos.
+     *
+     * @param Order $order
+     * @return void
+     */
+    private function sendEmails(Order $order)
     {
-        Log::info("Generando tickets para la orden #{$order->id}.");
         $evento = $order->event;
-
         if (!$evento) {
             Log::error("No se encontró el evento para la orden #{$order->id}.");
+            return;
+        }
+
+        $itemsData = json_decode($order->items_data, true);
+        if (empty($itemsData)) {
+            Log::error("No se encontraron datos de items en la orden #{$order->id}.");
+            return;
+        }
+        $entradaId = $itemsData[0]['entrada_id'] ?? null;
+        if (!$entradaId) {
+            Log::error("No se encontró el ID de la entrada en la orden #{$order->id}.");
             return;
         }
 
@@ -111,27 +146,31 @@ class MercadoPagoController extends Controller
         $ticketsDataForEmail = [];
 
         for ($i = 0; $i < $ticketsCount; $i++) {
-            $unique_code = Str::upper(Str::random(10));
+            $unique_code = Str::upper(Str::random(5));
+            // La ruta para validar el ticket, que será la URL del QR.
             $qrData = route('tickets.validate', ['code' => $unique_code]);
             $qrFileName = 'qr-' . Str::uuid() . '.png';
             $qrPath = 'qrcodes/' . $qrFileName;
 
             try {
-                // ✅ CAMBIO CLAVE: Cambiamos el tamaño del código QR a 350x350 píxeles.
+                // Generamos y guardamos el código QR.
                 $qrImage = QrCode::format('png')
                     ->backgroundColor(255, 255, 255)
-                    ->size(550) // <-- Nuevo tamaño
+                    ->size(550)
                     ->margin(10)
                     ->generate($qrData);
 
                 Storage::disk('public')->put($qrPath, $qrImage);
                 Log::info("QR Code generado y guardado en: " . Storage::disk('public')->path($qrPath));
 
+                // Creamos el registro del ticket en la base de datos.
                 $ticket = PurchasedTicket::create([
                     'order_id' => $order->id,
-                    'entrada_id' => $order->event_id,
+                    'entrada_id' => $entradaId,
                     'unique_code' => $unique_code,
                     'qr_path' => $qrPath,
+                    'buyer_full_name' => $order->buyer_full_name,
+                    'buyer_email' => $order->buyer_email,
                 ]);
 
                 $ticketsDataForEmail[] = [
@@ -139,6 +178,7 @@ class MercadoPagoController extends Controller
                     'unique_code' => $unique_code,
                     'nombre_evento' => $evento->nombre,
                     'qr_path' => $qrPath,
+                    // URL pública para mostrar el QR en el correo electrónico.
                     'qr_url' => Storage::disk('public')->url($qrPath),
                 ];
             } catch (Exception $e) {
@@ -147,28 +187,52 @@ class MercadoPagoController extends Controller
             }
         }
 
-        try {
-            Log::info("Tickets generados. Ahora enviando correo a: {$order->buyer_email}");
-            Mail::to($order->buyer_email)->send(new TicketsPurchasedMail($ticketsDataForEmail, $order));
-            Log::info("Correo de tickets enviado para la orden #{$order->id}.");
-        } catch (Exception $e) {
-            Log::error('Error al generar o enviar tickets.', [
-                'exception' => $e->getMessage(),
-                'order_id' => $order->id,
-                'trace' => $e->getTraceAsString()
-            ]);
+        // Verificamos si el cliente es nuevo o recurrente para un posible email de bienvenida.
+        $existingOrders = Order::where('buyer_email', $order->buyer_email)
+            ->where('payment_status', 'approved')
+            ->count();
+
+        Log::info("Conteo de órdenes aprobadas para el email '{$order->buyer_email}': {$existingOrders}");
+
+        // Si es la primera compra, se podría enviar un email de bienvenida.
+        if ($existingOrders === 1) {
+            Log::info("Primera compra detectada. Enviando email de bienvenida a: {$order->buyer_email}");
+            // TODO: Descomenta y reemplaza 'WelcomeMail' con el nombre de tu clase de correo de bienvenida.
+            // Mail::to($order->buyer_email)->send(new WelcomeMail()); 
         }
+
+        // Siempre envía el correo de confirmación de la compra con los tickets.
+        Log::info("Tickets generados. Ahora enviando correo a: {$order->buyer_email}");
+        Mail::to($order->buyer_email)->send(new TicketsPurchasedMail($ticketsDataForEmail, $order));
+        Log::info("Correo de tickets enviado para la orden #{$order->id}.");
     }
 
+    /**
+     * Muestra la página de éxito después de que el usuario regresa de Mercado Pago.
+     * Esta es una medida de contingencia en caso de que el webhook falle.
+     *
+     * @param Request $request
+     * @return \Illuminate\View\View
+     */
     public function success(Request $request)
     {
         $paymentId = $request->query('payment_id');
 
         if ($paymentId) {
             try {
+                // Buscamos la orden por el ID de pago de Mercado Pago.
                 $order = Order::where('mp_payment_id', $paymentId)->first();
 
-                if ($order && $order->payment_status === 'approved') {
+                if ($order) {
+                    // Esta lógica es crucial para manejar el caso de una carrera de datos (race condition)
+                    // donde el usuario es redirigido a esta página antes de que el webhook sea procesado.
+                    if ($order->payment_status !== 'approved') {
+                        $order->payment_status = 'approved';
+                        $order->save();
+                        // Generamos los tickets y enviamos los emails como fallback.
+                        $this->sendEmails($order);
+                    }
+
                     return view('mercadopago.success', ['order' => $order]);
                 }
             } catch (\Exception $e) {
@@ -176,6 +240,7 @@ class MercadoPagoController extends Controller
             }
         }
 
+        // Si no se encuentra el pago o hay un error, se redirige a la página de fallo.
         return view('mercadopago.failure');
     }
 }

@@ -40,6 +40,7 @@ use App\Livewire\PublicInvitationForm;
 use App\Models\Evento;
 use App\Livewire\Scanner\EventSelection;
 use App\Livewire\Scanner\ScannerPage;
+use App\Http\Controllers\TicketController;
 
 
 //RUTA DE INICIO CON UN CONTROLADOR PARA PODER HACER CONSULTAS Y TRAER DATOS DE LOS EVENTOS AL FRONT
@@ -271,6 +272,12 @@ Route::middleware(['auth', 'role:productor|admin'])
 Route::get('/mercadopago/success', [MercadoPagoController::class, 'success'])->name('purchase.success');
 Route::get('/mercadopago/failure', [MercadoPagoController::class, 'failure'])->name('purchase.failure');
 Route::get('/mercadopago/pending', [MercadoPagoController::class, 'pending'])->name('purchase.pending');
+
+// Ruta para ver Etickets
+Route::middleware(['auth'])->group(function () {
+    Route::get('/eticket/{short_code}', [TicketController::class, 'showWebView'])->name('ticket.show_web_view');
+});
+
 
 
 

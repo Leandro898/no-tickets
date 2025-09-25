@@ -4,57 +4,71 @@ namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Attachment;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use App\Models\Order;
+use Illuminate\Support\Facades\Log;
 
 class PurchaseWelcomeMail extends Mailable
 {
     use Queueable, SerializesModels;
 
-    public Order $order;
-    public string $resetUrl;
+    /**
+     * @param Order $order
+     * @param string $resetUrl
+     */
+    public function __construct(
+        public Order $order,
+        public string $resetUrl
+    ) {}
 
     /**
-     * @param  Order   $order
-     * @param  string  $resetUrl
+     * Define el sobre del mensaje (asunto, remitente).
      */
-    public function __construct(Order $order, string $resetUrl)
+    public function envelope(): Envelope
     {
-        $this->order    = $order;
-        $this->resetUrl = $resetUrl;
+        return new Envelope(
+            subject: '¡Bienvenido a ' . config('app.name') . '! 🎉',
+        );
     }
 
     /**
-     * Construye el correo.
+     * Define el contenido del mensaje (vista).
      */
-    public function build()
+    public function content(): Content
     {
-        $mail = $this
-            ->subject("¡Bienvenido a " . config('app.name') . "! 🎉")
-            ->view('emails.purchase_welcome')
-            ->with([
-                'order'    => $this->order,
-                'resetUrl' => $this->resetUrl,
-            ]);
+        return new Content(
+            view: 'emails.purchase_welcome',
+        );
+    }
+
+    /**
+     * Define los adjuntos del mensaje.
+     * Aquí es donde la magia ocurre. Iteramos sobre los tickets comprados y los adjuntamos.
+     * @return array<int, Attachment>
+     */
+    public function attachments(): array
+    {
+        $attachments = [];
 
         foreach ($this->order->purchasedTickets as $ticket) {
             // Construimos el nombre de fichero a partir de short_code
             $filename = "entrada-{$ticket->short_code}.pdf";
             $filePath = storage_path("app/private/tickets/{$filename}");
 
-            // <-- Aquí registras la ruta que está usando PHP:
-            \Log::info("PurchaseWelcomeMail va a adjuntar: {$filePath}");
-            
+            Log::info("PurchaseWelcomeMail va a adjuntar: {$filePath}");
+
             if (is_file($filePath) && is_readable($filePath)) {
-                $mail->attach($filePath, [
-                    'as'   => $filename,
-                    'mime' => 'application/pdf',
-                ]);
+                $attachments[] = Attachment::fromPath($filePath)
+                    ->as($filename)
+                    ->withMime('application/pdf');
             } else {
-                \Log::warning("No pude adjuntar el PDF {$filePath}");
+                Log::warning("No pude adjuntar el PDF: {$filePath}");
             }
         }
 
-        return $mail;
+        return $attachments;
     }
 }

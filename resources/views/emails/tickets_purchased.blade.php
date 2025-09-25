@@ -5,26 +5,115 @@
   <meta charset="UTF-8">
   <title>¡Gracias por tu compra!</title>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <style>
+    /* Estilos en línea para compatibilidad con clientes de correo */
+    body {
+      margin: 0;
+      padding: 0;
+      background: #f5f0ff;
+      font-family: Arial, sans-serif;
+      color: #333;
+    }
+
+    .container {
+      max-width: 600px;
+      margin: 0 auto;
+      padding: 20px;
+      text-align: center;
+    }
+
+    .header {
+      background: #7f3fd2;
+      padding: 15px;
+      text-align: center;
+      border-radius: 8px 8px 0 0;
+    }
+
+    .main-box {
+      background: #ffffff;
+      border-radius: 8px;
+      border: 1px solid #e0dbf5;
+      overflow: hidden;
+    }
+
+    .event-image {
+      display: block;
+      width: 100%;
+      max-width: 160px;
+      height: auto;
+      border-radius: 4px;
+      margin: 0 auto;
+    }
+
+    .ticket-box {
+      background: #ffffff;
+      border-radius: 8px;
+      margin: 20px 0;
+    }
+
+    .ticket-qr {
+      display: block;
+      width: 100%;
+      max-width: 450px;
+      height: auto;
+      margin: 0 auto;
+    }
+
+    .validation-code {
+      font-size: 1.5em;
+      font-weight: bold;
+      letter-spacing: 2px;
+      text-align: center;
+      color: #555;
+      margin-top: 10px;
+    }
+
+    .details-table {
+      width: 100%;
+      max-width: 400px;
+      margin: 0 auto;
+      padding: 0 20px;
+    }
+
+    .button {
+      display: inline-block;
+      padding: 12px 24px;
+      background: #1dd570;
+      color: #fff;
+      text-decoration: none;
+      font-weight: bold;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+
+    .footer {
+      text-align: center;
+      font-size: 12px;
+      color: #777;
+      padding: 0 20px;
+      margin-top: 20px;
+    }
+  </style>
 </head>
 
 <body style="margin:0;padding:0;background:#f5f0ff;font-family:Arial,sans-serif;color:#333;">
-  <div style="max-width:600px;margin:0 auto;padding:20px;text-align:center;">
+  <div class="container">
 
     {{-- HEADER --}}
-    <div style="background:#7f3fd2;padding:15px;text-align:center;border-radius:8px 8px 0 0;">
+    <div class="header">
       <span style="font-size:24px;font-weight:bold;color:#ffffff;line-height:1.2;">
         {{ config('app.name') }}
       </span>
     </div>
 
     {{-- CUADRO PRINCIPAL --}}
-    <div style="background:#ffffff;border-radius:8px;border:1px solid #e0dbf5;overflow:hidden;">
+    <div class="main-box">
 
       {{-- IMAGEN DEL EVENTO --}}
       <div style="text-align:center;padding:20px 20px 0;">
         <img src="{{ url('storage/' . $order->event->imagen) }}"
           alt="Poster {{ $order->event->nombre }}"
-          style="display:block;width:100%;max-width:160px;height:auto;border-radius:4px;margin:0 auto;" />
+          class="event-image" />
       </div>
 
       {{-- TÍTULO CON ESPACIO --}}
@@ -36,16 +125,21 @@
 
       {{-- CÓDIGO QR Y TEXTO --}}
       @foreach($tickets as $ticket)
-      <div style="background:#ffffff; border-radius: 8px; margin: 20px 0;">
+      <div class="ticket-box">
         <h3 style="margin:0; font-size:16px; color:#7f3fd2; text-align:center; margin-bottom: 20px;">Tu eTicket QR</h3>
         <img src="{{ $ticket['qr_url'] }}"
           alt="Código QR de la entrada"
-          style="display:block; width:100%; max-width:450px; height:auto; margin: 0 auto;">
+          class="ticket-qr">
+
+        {{-- ✅ CAMBIO CLAVE: Muestra el código de validación alfanumérico debajo del QR --}}
+        <p class="validation-code">
+          Código: {{ $ticket['unique_code'] }}
+        </p>
       </div>
       @endforeach
 
       {{-- DETALLES DEL PEDIDO --}}
-      <table cellpadding="0" cellspacing="0" border="0" style="width:100%; max-width:400px; margin:0 auto; padding: 0 20px;">
+      <table cellpadding="0" cellspacing="0" border="0" class="details-table">
         <tr>
           <td style="font-size:14px;color:#555;line-height:1.6; padding:0; text-align:left;">
             <h3 style="margin-top:0;margin-bottom:16px;font-size:18px;color:#7f3fd2; text-align:center;">
@@ -58,7 +152,7 @@
             </ul>
             <div style="text-align:center;">
               <a href="{{ route('mis-entradas') }}"
-                style="display:inline-block;padding:12px 24px;background:#1dd570;color:#fff;text-decoration:none;font-weight:bold;border-radius:6px;font-size:14px;"
+                class="button"
                 target="_blank">
                 Ver mis entradas
               </a>

@@ -6,6 +6,8 @@ use Livewire\Component;
 use App\Models\PurchasedTicket;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\TicketsResendMail;
+// Ya no necesitamos esta fachada
+// use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class ReenviarTicket extends Component
 {
@@ -26,15 +28,26 @@ class ReenviarTicket extends Component
         $this->enviando = true;
 
         $ticket = PurchasedTicket::find($this->ticketId);
-        $email  = $ticket?->order?->buyer_email;
+        $order = $ticket?->order;
+        $email = $order?->buyer_email;
 
-        if (! $ticket || ! $email) {
+        if (! $ticket || ! $email || ! $order) {
             // Error de reenvío
             $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "Error", message: "No se pudo reenviar.", type: "error" } }))');
         } else {
-            // Envía el mail de reenvío
-            \Mail::to($email)
-                ->send(new \App\Mail\TicketsResendMail($ticket->order));
+            $qrs = [];
+
+            // ✅ SOLUCIÓN FINAL: Creamos una nueva instancia de la clase Generator
+            // Esto evita por completo el contenedor de servicios de Laravel
+            $qrCodeGenerator = new \SimpleSoftwareIO\QrCode\Generator;
+
+            foreach ($order->purchasedTickets as $ticket) {
+                $qrs[$ticket->id] = $qrCodeGenerator->size(300)->format('png')->toDataUrl($ticket->short_code);
+            }
+
+            // Ahora pasamos el objeto de la orden Y los QRs ya generados
+            Mail::to($email)
+                ->send(new TicketsResendMail($order, $qrs));
 
             // Notifica éxito
             $this->js('window.dispatchEvent(new CustomEvent("toast", { detail: { title: "¡Listo!", message: "Entrada reenviada correctamente.", type: "success" } }))');

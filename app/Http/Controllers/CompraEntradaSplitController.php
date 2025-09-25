@@ -2,12 +2,16 @@
 
 namespace App\Http\Controllers;
 
+use App\Mail\PurchaseWelcomeMail;
 use App\Models\Evento;
 use App\Models\Order;
 use App\Models\Entrada;
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Password;
 use MercadoPago\Client\Preference\PreferenceClient;
 use MercadoPago\MercadoPagoConfig;
 use Exception;
@@ -94,7 +98,7 @@ class CompraEntradaSplitController extends Controller
             return redirect()->route('home')->withErrors(['error' => 'No se encontraron datos de compra en la sesión.']);
         }
 
-        // ✅ MODIFICACIÓN CLAVE: Creación de la orden fuera de la transacción para evitar race conditions
+        // Creación de la orden antes de la transacción para obtener un ID.
         $entrada = Entrada::find($compra['entrada_id']);
         if (!$entrada || !$entrada->evento || !$entrada->evento->organizador) {
             // Manejamos el error si no se encuentra la entrada antes de continuar
@@ -123,6 +127,47 @@ class CompraEntradaSplitController extends Controller
                 ],
             ]),
         ]);
+
+        // =========================================================================
+        // ✅ LÓGICA CLAVE: Vamos a ser más explícitos y manejar la búsqueda y
+        // la creación del usuario por separado, para mayor robustez.
+        // =========================================================================
+        $user = User::where('email', $datosCompra['email'])->first();
+        $wasCreated = false;
+
+        if (!$user) {
+            try {
+                $user = User::create([
+                    'email' => $datosCompra['email'],
+                    'name' => $datosCompra['nombre'],
+                    'password' => bcrypt(uniqid())
+                ]);
+                $wasCreated = true;
+                Log::info('Usuario creado exitosamente.');
+            } catch (\Exception $e) {
+                Log::error('Excepción al intentar crear el usuario: ' . $e->getMessage());
+                return redirect()->back()->withErrors(['error' => 'No se pudo crear o encontrar tu cuenta. Por favor, inténtalo de nuevo.']);
+            }
+        }
+
+        // Si el usuario no se pudo encontrar o crear después de todo, lo manejamos.
+        if (!$user) {
+            Log::error('El usuario no pudo ser encontrado o creado.');
+            return redirect()->back()->withErrors(['error' => 'No se pudo crear o encontrar tu cuenta. Por favor, inténtalo de nuevo.']);
+        }
+
+        // El email solo se envía si el usuario fue creado por primera vez.
+        if ($wasCreated) {
+            try {
+                $token = Password::broker()->createToken($user);
+                $resetUrl = route('password.reset', ['token' => $token, 'email' => $user->email]);
+                Mail::to($user->email)->send(new PurchaseWelcomeMail($order, $resetUrl));
+                Log::info('Email de bienvenida enviado.');
+            } catch (Exception $e) {
+                Log::error('Error al enviar el correo de bienvenida: ' . $e->getMessage());
+            }
+        }
+        // =========================================================================
 
         // Usamos una transacción para garantizar la integridad de los datos
         DB::beginTransaction();
@@ -188,7 +233,7 @@ class CompraEntradaSplitController extends Controller
                 'application_fee' => $commission,
             ]);
 
-            // ✅ SOLUCIÓN: Ahora guardamos el ID de la preferencia.
+            // Ahora guardamos el ID de la preferencia de Mercado Pago en la orden.
             $order->mp_preference_id = $preference->id;
             $order->save();
 

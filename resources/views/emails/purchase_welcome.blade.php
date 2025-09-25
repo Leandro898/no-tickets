@@ -1,52 +1,69 @@
 <!DOCTYPE html>
 <html lang="es">
-<head>
-    <meta charset="UTF-8">
-    <title>Te damos la Bienvenida a Tickets Pro!</title>
-</head>
-<body style="background: #f3f4f6; padding: 32px 0; font-family: 'Segoe UI', Arial, sans-serif; color: #1a202c;">
 
-  <table width="100%" cellpadding="0" cellspacing="0" style="max-width:540px;margin:auto;background:#fff;border-radius:18px;box-shadow:0 4px 24px rgba(76,29,149,0.07);">
-    <tr>
-      <td style="padding:40px 32px 24px 32px;text-align:center;">
-        <h2 style="color:#7c3aed;font-size:2em;font-weight:900;margin:0 0 14px 0;">
-          ¡Hola, {{ $order->buyer_full_name }}!
-        </h2>
-        <p style="font-size:1.13em;line-height:1.6;color:#333;">
-          ¡Gracias por tu compra en <b>{{ config('app.name') }}</b>!<br>
-          Hemos creado una cuenta para que puedas gestionar tus entradas.
-        </p>
-        <p style="color:#666;margin:26px 0 16px 0;">
-          Por seguridad, te asignamos una contraseña temporal.<br>
-          Para acceder, es necesario que configures tu propia contraseña:
-        </p>
-        <a href="{{ $resetUrl }}"
-           style="display:inline-block;background:#7c3aed;color:#fff;font-weight:600;font-size:1.13em;
-                  padding:15px 38px;border-radius:9px;text-decoration:none;box-shadow:0 2px 10px rgba(124,60,237,0.10);margin-bottom:34px;">
-          Establecer mi contraseña
+<head>
+  <meta charset="UTF-8">
+  <title>¡Te damos la Bienvenida a Tickets Pro!</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+</head>
+
+<body style="margin:0;padding:0;background:#f5f0ff;font-family:Arial,sans-serif;color:#333;">
+  <div style="max-width:600px;margin:0 auto;padding:20px;text-align:center;">
+
+    {{-- HEADER --}}
+    <div style="background:#7f3fd2;padding:15px;text-align:center;border-radius:8px 8px 0 0;">
+      <span style="font-size:24px;font-weight:bold;color:#ffffff;line-height:1.2;">
+        {{ config('app.name') }}
+      </span>
+    </div>
+
+    {{-- CUADRO PRINCIPAL --}}
+    <div style="background:#ffffff;border-radius:8px;border:1px solid #e0dbf5;overflow:hidden;padding:20px;">
+      <h1 style="margin:0;font-size:22px;color:#7f3fd2; text-align:center;">
+        ¡Hola, {{ $order->buyer_full_name }}!
+      </h1>
+      <p style="font-size:16px;line-height:1.6;color:#555; text-align:center;">
+        ¡Gracias por tu compra en **{{ config('app.name') }}**! Hemos creado una cuenta para que puedas gestionar tus entradas.
+      </p>
+
+      <p style="color:#666;margin:26px 0 16px 0; font-size:14px; text-align:center;">
+        Por seguridad, te asignamos una contraseña temporal.<br>Para acceder, es necesario que configures tu propia contraseña:
+      </p>
+      <a href="{{ $resetUrl }}"
+        style="display:inline-block;background:#7f3fd2;color:#fff;font-weight:600;font-size:1.13em;
+                      padding:15px 38px;border-radius:9px;text-decoration:none;box-shadow:0 2px 10px rgba(127,63,210,0.1);margin-bottom:34px;">
+        Establecer mi contraseña
+      </a>
+
+      <hr style="border:none;border-top:1px solid #ede9fe;margin:34px 0 22px 0;">
+
+      <p style="color:#555;font-size:14px;margin-bottom:5px; text-align:center;">
+        Adjuntamos las entradas que acabas de comprar como archivos **PDF** en este correo.
+      </p>
+      <p style="color:#555;font-size:14px;margin:16px 0 0 0; text-align:center;">
+        ¡Nos vemos en el evento!
+      </p>
+      <p style="color:#a3a3a3;font-size:.98em;margin-top:20px; text-align:center;">
+        Saludos,<br>
+        **El equipo de {{ config('app.name') }}**
+      </p>
+    </div>
+
+    {{-- FOOTER --}}
+    <div style="text-align:center;font-size:12px;color:#777;padding:0 20px; margin-top:20px;">
+      <p style="margin:0 0 8px;">
+        © Tickets Pro. Todos los derechos reservados.
+      </p>
+      <p style="margin:0;">
+        <a href="{{ url('/') }}" style="color:#7f3fd2;text-decoration:none;margin:0 6px;">Inicio</a>
+        ·
+        <a href="https://wa.me/5492944900107" target="_blank" rel="noopener noreferrer" style="color:#7f3fd2;text-decoration:none;margin:0 6px;">
+          Contacto
         </a>
-      </td>
-    </tr>
-    <tr>
-      <td style="padding:0 32px 20px 32px;">
-        <hr style="border:none;border-top:1px solid #ede9fe;margin:34px 0 22px 0;">
-        <p style="color:#555;font-size:1em;margin-bottom:5px;">
-          Adjuntamos las entradas que acabás de comprar como archivos <b>PDF</b> en este correo.
-        </p>
-        <p style="color:#555;font-size:1em;margin:16px 0 0 0;">
-          ¡Nos vemos en el evento!
-        </p>
-        <p style="color:#a3a3a3;font-size:.98em;margin-top:20px;">
-          Saludos,<br>
-          <b>El equipo de {{ config('app.name') }}</b>
-        </p>
-      </td>
-    </tr>
-    <tr>
-      <td style="background:#ede9fe;padding:14px 32px 12px 32px;border-radius:0 0 18px 18px;font-size:.98em;color:#6d28d9;text-align:center;">
-        <!-- Footer simple sin enlace -->
-      </td>
-    </tr>
-  </table>
+      </p>
+    </div>
+
+  </div>
 </body>
+
 </html>
