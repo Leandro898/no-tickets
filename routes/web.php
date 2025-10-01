@@ -41,7 +41,7 @@ use App\Models\Evento;
 use App\Livewire\Scanner\EventSelection;
 use App\Livewire\Scanner\ScannerPage;
 use App\Http\Controllers\TicketController;
-
+use League\Csv\Query\Row;
 
 //RUTA DE INICIO CON UN CONTROLADOR PARA PODER HACER CONSULTAS Y TRAER DATOS DE LOS EVENTOS AL FRONT
 Route::get('/', [HomeController::class, 'index'])->name('home');
@@ -278,7 +278,11 @@ Route::middleware(['auth'])->group(function () {
     Route::get('/eticket/{short_code}', [TicketController::class, 'showWebView'])->name('ticket.show_web_view');
 });
 
-
+// Ruta para email de prueba
+Route::get('/test-mail', function() {
+    \Illuminate\Support\Facades\Mail::to('neuquenrenault@gmail.com')->send(new \App\Mail\TestMail());
+    return 'Email enviado';
+});
 
 
 require __DIR__ . '/auth.php';

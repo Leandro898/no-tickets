@@ -1,57 +1,23 @@
-<!DOCTYPE html>
-<html lang="es">
+@extends('layouts.app')
 
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Error en el Pago</title>
-    <style>
-        body {
-            font-family: Arial, sans-serif;
-            background-color: #f8f9fa;
-            color: #343a40;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-            text-align: center;
-        }
+@section('content')
+<div class="container mx-auto mt-12 p-4 text-center">
+    <div class="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded-lg relative max-w-md mx-auto">
+        <h1 class="text-2xl font-bold mb-2">Pago Fallido</h1>
+        <p class="mb-4">Lo sentimos, ha ocurrido un error y no se ha podido procesar tu pago.</p>
+        
+        @if(isset($order))
+            <div class="bg-red-50 p-4 rounded-md text-left">
+                <p><strong>ID de la Orden:</strong> {{ $order->id }}</p>
+                <p><strong>Motivo del rechazo:</strong> Por favor, revisa los datos de tu tarjeta o intenta con otro medio de pago.</p>
+            </div>
+        @endif
 
-        .container {
-            background-color: #ffffff;
-            border-radius: 8px;
-            box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
-            padding: 40px;
-            max-width: 500px;
-        }
-
-        h1 {
-            color: #dc3545;
-            margin-bottom: 20px;
-        }
-
-        p {
-            font-size: 1.1em;
-            line-height: 1.6;
-        }
-
-        .icon {
-            font-size: 3rem;
-            color: #dc3545;
-            margin-bottom: 20px;
-        }
-    </style>
-</head>
-
-<body>
-    <div class="container">
-        <div class="icon">&#10060;</div>
-        <h1>¡Ha ocurrido un error con tu pago!</h1>
-        <p>No pudimos procesar tu pago en este momento. Por favor, intenta de nuevo o contacta a soporte si el problema persiste.</p>
-        <p>Te recomendamos verificar tu información de pago y el estado de tu cuenta.</p>
+        <div class="mt-6">
+            <a href="{{ url('/') }}" class="bg-blue-500 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded">
+                Volver al inicio
+            </a>
+        </div>
     </div>
-    <a href="{{ url('/') }}">Volver al inicio</a>
-</body>
-
-</html>
+</div>
+@endsection

@@ -34,7 +34,7 @@ use Filament\Forms\Components\Grid;
 use Filament\Forms\Components\Section;
 use Filament\Forms\Components\Toggle;
 use App\Filament\Resources\EntradaResource;
-
+use Illuminate\Support\Facades\Hash; // ✅ CLAVE: IMPORTA LA CLASE HASH
 
 
 
@@ -68,6 +68,8 @@ class EventoResource extends Resource
                         ->label('Contraseña de Invitación')
                         ->password()
                         ->revealable(true)
+                        ->dehydrateStateUsing(fn($state) => Hash::make($state)) // ✅ CLAVE: Encripta la contraseña antes de guardar
+                        ->dehydrated(fn($state) => filled($state)) // ✅ CLAVE: Solo guarda si el campo no está vacío
                         ->required(fn(callable $get) => $get('es_privado'))
                         ->extraAttributes(['class' => 'input-brand'])
                         ->visible(fn(callable $get) => $get('es_privado'))
@@ -203,17 +205,17 @@ class EventoResource extends Resource
             ->filters([
                 // Aquí puedes añadir filtros adicionales, por ejemplo, por estado:
                 // SelectFilter::make('estado')
-                //     ->options([
-                //         'activo' => 'Activo',
-                //         'cancelado' => 'Cancelado',
-                //         'finalizado' => 'Finalizado',
-                //     ])
-                //     ->label('Filtrar por Estado'),
+                //     ->options([
+                //         'activo' => 'Activo',
+                //         'cancelado' => 'Cancelado',
+                //         'finalizado' => 'Finalizado',
+                //     ])
+                //     ->label('Filtrar por Estado'),
 
                 // // Puedes añadir un filtro por organizador si lo necesitas:
                 // // SelectFilter::make('organizador')
-                // //    ->relationship('organizador', 'name')
-                // //    ->label('Filtrar por Organizador'),
+                // //    ->relationship('organizador', 'name')
+                // //    ->label('Filtrar por Organizador'),
             ]);
 
 
@@ -260,5 +262,4 @@ class EventoResource extends Resource
         return parent::getEloquentQuery()
             ->where('organizador_id', auth()->id());
     }
-
 }

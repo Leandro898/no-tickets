@@ -251,4 +251,44 @@ class MercadoPagoController extends Controller
         // Si no se encuentra el pago o hay un error, se redirige a la página de fallo.
         return view('mercadopago.failure');
     }
+
+    /**
+     * Muestra la página de fallo después de un intento de pago fallido.
+     *
+     * @param Request $request
+     * @return \Illuminate\View\View
+     */
+    public function failure(Request $request)
+    {
+        $orderId = $request->query('external_reference');
+        $order = Order::find($orderId);
+
+        // Opcional: Actualizar el estado de la orden a 'failed' si es necesario
+        if ($order && $order->payment_status !== 'approved') {
+            $order->payment_status = 'failed';
+            $order->save();
+        }
+
+        return view('mercadopago.failure', ['order' => $order]);
+    }
+
+    /**
+     * Muestra la página de estado pendiente.
+     *
+     * @param Request $request
+     * @return \Illuminate\View\View
+     */
+    public function pending(Request $request)
+    {
+        $orderId = $request->query('external_reference');
+        $order = Order::find($orderId);
+
+        // Opcional: Actualizar el estado de la orden a 'pending'
+        if ($order && $order->payment_status !== 'approved') {
+            $order->payment_status = 'pending';
+            $order->save();
+        }
+
+        return view('mercadopago.pending', ['order' => $order]);
+    }
 }

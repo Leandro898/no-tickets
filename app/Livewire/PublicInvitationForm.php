@@ -13,16 +13,15 @@ use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Mail;
 use App\Mail\InvitacionEnviada;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\DB;
 
 class PublicInvitationForm extends Component
 {
-    public $errorMessage = '';
-
     public Evento $evento;
     public $password;
     public $passwordCorrect = false;
 
-    // Cambiamos las propiedades individuales por un array de invitados
     public $invitados = [
         ['nombre' => '', 'email' => '', 'telefono' => '', 'dni' => '']
     ];
@@ -32,32 +31,35 @@ class PublicInvitationForm extends Component
         Log::info('Mount: El componente está siendo montado para el slug: ' . $slug);
         $this->evento = Evento::where('slug', $slug)->firstOrFail();
         Log::info('Mount: Evento encontrado: ' . $this->evento->nombre);
+
+        if (empty($this->evento->password_invitacion)) {
+            $this->passwordCorrect = true;
+        }
     }
 
     public function addInvitado()
     {
-        // Añadimos un nuevo elemento al array de invitados
         $this->invitados[] = ['nombre' => '', 'email' => '', 'telefono' => '', 'dni' => ''];
     }
 
     public function removeInvitado($index)
     {
-        // Eliminamos un elemento del array de invitados por su índice
         unset($this->invitados[$index]);
-        $this->invitados = array_values($this->invitados); // Reindexamos el array
+        $this->invitados = array_values($this->invitados);
     }
 
     public function submitPassword()
     {
-        Log::info('submitPassword: Método llamado. La contraseña en el componente es: ' . $this->password);
+        Log::info('submitPassword: Método llamado.');
 
         $this->validate([
             'password' => 'required',
         ]);
 
-        if ($this->password === $this->evento->password_invitacion) {
+        if (Hash::check($this->password, $this->evento->password_invitacion)) {
             $this->passwordCorrect = true;
             Log::info('submitPassword: La contraseña es CORRECTA. El estado passwordCorrect se ha cambiado a true.');
+            session()->flash('message', 'Contraseña correcta. Ahora puedes completar tus datos.');
         } else {
             Log::warning('submitPassword: La contraseña es INCORRECTA.');
             throw ValidationException::withMessages([
@@ -70,43 +72,78 @@ class PublicInvitationForm extends Component
     {
         Log::info('register: Método de registro llamado.');
 
-        // Validamos cada invitado en el array
         $this->validate([
-            'invitados.*.nombre'   => 'required|string|max:255',
-            'invitados.*.email'    => 'required|email|max:255',
+            'invitados.*.nombre' => 'required|string|max:255',
+            'invitados.*.email' => 'required|email|max:255',
             'invitados.*.telefono' => 'nullable|string|max:20',
-            'invitados.*.dni'      => 'nullable|string|max:20',
+            'invitados.*.dni' => 'nullable|string|max:20',
         ]);
         Log::info('register: Validación de formulario exitosa. Datos validados.');
 
+        DB::beginTransaction();
+
         try {
-            Log::info('register: Intentando encontrar la entrada de tipo invitacion.');
+            // Busca la entrada y la bloquea, asegurando la consistencia de los datos
             $invitacionEntrada = Entrada::where('evento_id', $this->evento->id)
                 ->where('tipo', 'invitacion')
-                ->firstOrFail();
-            Log::info('register: Entrada de invitación encontrada con ID: ' . $invitacionEntrada->id);
+                ->lockForUpdate()
+                ->first();
 
-            // Iteramos sobre cada invitado para crear un registro único
+            // Si la entrada no existe, la crea con los valores iniciales
+            if (!$invitacionEntrada) {
+                $invitacionEntrada = Entrada::create([
+                    'evento_id' => $this->evento->id,
+                    'tipo' => 'invitacion',
+                    'nombre' => 'Entrada por Invitación',
+                    'descripcion' => 'Entrada gratuita para el evento.',
+                    'precio' => 0,
+                    'stock_inicial' => $this->evento->cupo_invitaciones,
+                    'stock_actual' => $this->evento->cupo_invitaciones,
+                    'cantidad_disponible' => $this->evento->cupo_invitaciones,
+                    'cantidad_vendida' => 0,
+                ]);
+            }
+            Log::info('register: Entrada de invitación encontrada o creada. ID: ' . $invitacionEntrada->id);
+            Log::info('register: Fila bloqueada para su procesamiento. Se está verificando la disponibilidad.');
+
+            // ✅ LÓGICA DE PROTECCIÓN: Si el valor de la base de datos es nulo o vacío, lo corregimos
+            if (is_null($invitacionEntrada->cantidad_disponible)) {
+                $invitacionEntrada->cantidad_disponible = $this->evento->cupo_invitaciones;
+                $invitacionEntrada->save();
+                $invitacionEntrada->refresh(); // Refrescamos el objeto en memoria
+                Log::info('register: Se ha detectado un valor nulo. El campo cantidad_disponible ha sido corregido a: ' . $invitacionEntrada->cantidad_disponible);
+            }
+
+            // Muestra el valor exacto del cupo disponible antes de la comprobación
+            Log::info('register: Valor de cantidad_disponible ANTES de la comprobación: ' . $invitacionEntrada->cantidad_disponible);
+
+            // Verificación final del cupo disponible
+            if ($invitacionEntrada->cantidad_disponible < count($this->invitados)) {
+                DB::rollBack();
+                session()->flash('error', 'Lo sentimos, no hay cupo de invitaciones disponible para el número de invitados que ha introducido.');
+                return;
+            }
+
             foreach ($this->invitados as $invitado) {
-
-                // Ahora validamos si el email ya existe para este evento
+                // Validación para evitar emails duplicados en la misma entrada
                 $existing = PurchasedTicket::where('email', $invitado['email'])
-                    ->whereHas('evento', function ($query) {
-                        $query->where('eventos.id', $this->evento->id);
-                    })->first();
+                    ->where('entrada_id', $invitacionEntrada->id)
+                    ->first();
 
                 if ($existing) {
-                    session()->flash('error', 'El email ' . $invitado['email'] . ' ya tiene una invitación para este evento.');
-                    Log::warning('register: Intento de registro con email duplicado.');
+                    DB::rollBack();
+                    session()->flash('error', 'El email ' . $invitado['email'] . ' ya tiene una invitación para este evento. Por favor, revisa tus datos o usa un correo diferente.');
+                    Log::warning('register: Intento de registro con email duplicado. Rollback de la transacción.');
                     return;
                 }
 
+                // Crea el ticket y actualiza el stock
                 $invitacion = PurchasedTicket::create([
                     'order_id'      => null,
                     'entrada_id'    => $invitacionEntrada->id,
                     'unique_code'   => Str::uuid(),
                     'qr_path'       => null,
-                    'status'        => 'pendiente',
+                    'status'        => 'registrado',
                     'buyer_name'    => $invitado['nombre'],
                     'email'         => $invitado['email'],
                     'telefono'      => $invitado['telefono'],
@@ -114,37 +151,38 @@ class PublicInvitationForm extends Component
                     'ticket_type'   => 'invitacion',
                     'short_code'    => Str::random(5),
                 ]);
+
+                $invitacionEntrada->decrement('cantidad_disponible');
+                $invitacionEntrada->increment('cantidad_vendida');
+
                 Log::info('register: PurchasedTicket creado exitosamente con ID: ' . $invitacion->id);
 
+                // Genera y guarda el código QR
                 Log::info('register: Generando código QR.');
                 $qrCodePath = 'qrcodes/invitacion-' . $invitacion->unique_code . '.svg';
                 Storage::disk('public')->put(
                     $qrCodePath,
-                    QrCode::size(250)->generate(route('ticket.validate', ['code' => $invitacion->unique_code]))
+                    // ✅ CORRECCIÓN AQUÍ: Usamos 'tickets.validate' en lugar de 'ticket.validate'
+                    QrCode::size(250)->generate(route('tickets.validate', ['code' => $invitacion->unique_code]))
                 );
                 Log::info('register: QR guardado en la ruta: ' . $qrCodePath);
 
                 $invitacion->qr_path = $qrCodePath;
                 $invitacion->save();
 
+                // Pone el correo en la cola de envíos
                 Log::info('register: Intentando poner el correo en la cola de envíos para: ' . $invitacion->email);
-
-                try {
-                    // 💡 CAMBIO CLAVE: Cambiamos ->queue() por ->send() para que se ejecute de inmediato
-                    Mail::to($invitacion->email)->send(new InvitacionEnviada($invitacion));
-                    Log::info('register: El método Mail::to()->send() se ejecutó sin errores.');
-                } catch (\Exception $e) {
-                    Log::error('Error al enviar el correo: ' . $e->getMessage(), [
-                        'email' => $invitacion->email,
-                        'trace' => $e->getTraceAsString(),
-                    ]);
-                }
+                Mail::to($invitado['email'])->send(new InvitacionEnviada($invitacion));
+                Log::info('register: El método Mail::to()->send() se ejecutó sin errores.');
             }
-            Log::info('register: Lógica de QR y email completada.');
 
-            // Redireccionamos a la página de confirmación después de procesar todos los invitados
+            $invitacionEntrada->save();
+            DB::commit();
+            Log::info('register: Lógica de QR y email completada. Transacción confirmada y candado liberado.');
+
             return redirect()->route('invitacion.confirmacion', ['invitacion_id' => $invitacion->id]);
         } catch (\Exception $e) {
+            DB::rollBack();
             Log::error('Error al registrar la invitación: ' . $e->getMessage(), [
                 'trace' => $e->getTraceAsString()
             ]);
@@ -156,7 +194,6 @@ class PublicInvitationForm extends Component
     public function render()
     {
         Log::info('Render: El método render está siendo llamado. Estado de passwordCorrect: ' . ($this->passwordCorrect ? 'true' : 'false'));
-
         return view('livewire.public-invitation-form', ['evento' => $this->evento]);
     }
 }

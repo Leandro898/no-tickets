@@ -1,18 +1,17 @@
 <?php
 
-// app/Mail/InvitacionEnviada.php
-
 namespace App\Mail;
 
 use Illuminate\Bus\Queueable;
-use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Mail\Mailable;
+use Illuminate\Mail\Mailables\Content;
+use Illuminate\Mail\Mailables\Envelope;
 use Illuminate\Queue\SerializesModels;
 use App\Models\PurchasedTicket;
-use Illuminate\Mail\Mailables\Attachment;
-use Barryvdh\DomPDF\Facade\Pdf;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\Log;
+
+// ⚠️ Ya no necesitamos el facade Pdf aquí, pero lo dejo por si se usa en otro lugar.
+// use Barryvdh\DomPDF\Facade\Pdf; 
 
 class InvitacionEnviada extends Mailable
 {
@@ -20,68 +19,43 @@ class InvitacionEnviada extends Mailable
 
     public $invitacion;
 
-    /**
-     * Crea una nueva instancia del mensaje.
-     *
-     * @param PurchasedTicket $invitacion
-     * @return void
-     */
     public function __construct(PurchasedTicket $invitacion)
     {
         $this->invitacion = $invitacion;
+        Log::info('InvitacionEnviada Mailable CONSTRUIDO para el ticket ID: ' . $invitacion->id);
+    }
+
+    public function envelope(): Envelope
+    {
+        return new Envelope(
+            subject: '¡Tu invitación para el evento: ' . $this->invitacion->evento->nombre . '!',
+        );
+    }
+
+    public function content(): Content
+    {
+        return new Content(
+            view: 'emails.invitacion',
+            with: [
+                'invitacion' => $this->invitacion,
+            ],
+        );
     }
 
     /**
-     * Construye el mensaje.
+     * Get the attachments for the message.
+     * * NOTA CLAVE: Eliminamos la lógica de Pdf::loadView() que estaba causando el adjunto automático
+     * por parte del paquete DomPDF.
      *
-     * @return $this
+     * @return array<int, \Illuminate\Mail\Mailables\Attachment>
      */
-    public function build()
+    public function attachments(): array
     {
-        Log::info("DEBUG - BUILD: El método build() ha sido llamado para la invitación #{$this->invitacion->id}");
+        Log::info('InvitacionEnviada Mailable: attachments() ejecutado. Se espera [0] adjuntos.');
 
-
-        // --- INICIO DEL CAMBIO ---
-        // 1. Leer el contenido del archivo SVG del QR
-        $qrContent = null;
-        if (Storage::disk('public')->exists($this->invitacion->qr_path)) {
-            $qrContent = Storage::disk('public')->get($this->invitacion->qr_path);
-        }
-
-        // 2. Preparar el QR como un Data URI para incrustarlo en el HTML
-        $qrCodeDataUri = $qrContent
-            ? 'data:image/svg+xml;base64,' . base64_encode($qrContent)
-            : null;
-        // --- FIN DEL CAMBIO ---
-
-        try {
-            Log::info("DEBUG - BUILD: Intentando cargar la vista PDF.");
-            $pdfContent = Pdf::loadView('emails.invitacion-pdf', [
-                'invitacion' => $this->invitacion,
-                'qrCodeDataUri' => $qrCodeDataUri, // 3. Pasamos el Data URI a la vista
-            ])->output();
-            Log::info("DEBUG - BUILD: Contenido del PDF generado.");
-        } catch (\Exception $e) {
-            Log::error("ERROR - BUILD: Falló la carga de la vista 'emails.invitacion-pdf'. Asegúrate de que el archivo existe. Mensaje: " . $e->getMessage());
-            return;
-        }
-        Log::info("DEBUG - BUILD: Generando contenido del PDF.");
-        $pdfContent = Pdf::loadView('emails.invitacion-pdf', [
-            'invitacion' => $this->invitacion,
-            'qrCodeDataUri' => $qrCodeDataUri,
-        ])->output();
-        Log::info("DEBUG - BUILD: Contenido del PDF generado.");
-
-        // Preparamos el email
-        $email = $this->subject('Tu Invitación para ' . $this->invitacion->evento->nombre)
-            ->view('emails.invitacion');
-
-        // Adjuntamos el PDF desde la data en memoria
-        $email->attachData($pdfContent, 'invitacion.pdf', [
-            'mime' => 'application/pdf',
-        ]);
-        Log::info("DEBUG - BUILD: Archivo PDF adjuntado.");
-
-        return $email;
+        // 🚀 ESTE ES EL CÓDIGO FINAL. Retorna un array vacío para NO ADJUNTAR NADA.
+        return [];
     }
+
+    // 🛑 IMPORTANTE: Asegúrate de que el método public function build() NO exista en este archivo.
 }

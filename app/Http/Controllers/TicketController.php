@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use Illuminate\Support\Facades\Auth;
 use App\Models\PurchasedTicket;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log; // Esto sirve para agregar mensajes de Log
 
 class TicketController extends Controller
 {
@@ -24,7 +25,6 @@ class TicketController extends Controller
 
     /**
      * Muestra la vista web de un eTicket para escanear.
-     * Ahora con la validación de propiedad por email.
      */
     public function showWebView(string $short_code)
     {
@@ -34,8 +34,6 @@ class TicketController extends Controller
             ->firstOrFail();
 
         // 2. Validar que el ticket pertenezca al usuario autenticado.
-        // La validación ahora usa el email del usuario para ser consistente
-        // con la función 'misEntradas'.
         if (Auth::user()->email !== $ticket->order->buyer_email) {
             abort(403, 'Acceso no autorizado. Este eTicket no te pertenece.');
         }
@@ -63,18 +61,17 @@ class TicketController extends Controller
         ]);
     }
 
+    /**
+     * 🚨 FUNCIONALIDAD DE GENERACIÓN DE PDF DESHABILITADA
+     * Este método ya no genera un PDF y sirve como punto de control
+     * para asegurar que el adjunto no deseado desaparezca.
+     */
     public function view(PurchasedTicket $ticket)
     {
-        $ticket->loadMissing(['order.event']);
-
-        // Solo el dueño puede verlo
-        if (!$ticket->order || $ticket->order->buyer_email !== auth()->user()->email) {
-            abort(403);
-        }
-
-        $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('tickets.pdf', ['ticket' => $ticket])
-            ->setPaper('a4', 'portrait');
-
-        return $pdf->stream('entrada-' . $ticket->short_code . '.pdf');
+        Log::warning('TicketController@view: Intentando acceder a la generación de PDF (Funcionalidad Deshabilitada). Ticket ID: ' . $ticket->id);
+        
+        // Simplemente abortamos o devolvemos una respuesta de error.
+        // Si el adjunto desaparece, hemos confirmado que esta ruta era la causa.
+        abort(404, 'La generación de PDF ha sido deshabilitada temporalmente.');
     }
 }

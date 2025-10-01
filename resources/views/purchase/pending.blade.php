@@ -7,18 +7,25 @@
     Tu pago está pendiente de confirmación. Te notificaremos por correo cuando se apruebe.<br>
     <strong>Número de Orden: {{ $order->id }}</strong>
   </p>
-  <button onclick="location.href='{{ route('home') }}'" class="mt-6 btn btn-primary">
-    Volver al Evento
+  {{-- ✅ CORRECCIÓN: Usamos url('/') para asegurar que siempre apunte a la raíz del dominio (ticketspro.online/) --}}
+  <button onclick="location.href='{{ url('/') }}'" class="mt-6 btn btn-primary">
+    Volver a la Home Principal
   </button>
 </div>
 
 <script>
   // Polling cada 5s para comprobar el estado
-  const orderId = {{ $order->id }};
+  const orderId = {
+    {
+      $order - > id
+    }
+  };
   const interval = setInterval(async () => {
     try {
       const res = await fetch(`{{ url('orders') }}/${orderId}/status`);
-      const { status } = await res.json();
+      const {
+        status
+      } = await res.json();
       console.log('Comprobando estado de orden', orderId, status);
       if (status === 'approved') {
         clearInterval(interval);
