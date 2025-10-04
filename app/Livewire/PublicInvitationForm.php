@@ -157,19 +157,6 @@ class PublicInvitationForm extends Component
 
                 Log::info('register: PurchasedTicket creado exitosamente con ID: ' . $invitacion->id);
 
-                // Genera y guarda el código QR
-                Log::info('register: Generando código QR.');
-                $qrCodePath = 'qrcodes/invitacion-' . $invitacion->unique_code . '.svg';
-                Storage::disk('public')->put(
-                    $qrCodePath,
-                    // ✅ CORRECCIÓN AQUÍ: Usamos 'tickets.validate' en lugar de 'ticket.validate'
-                    QrCode::size(250)->generate(route('tickets.validate', ['code' => $invitacion->unique_code]))
-                );
-                Log::info('register: QR guardado en la ruta: ' . $qrCodePath);
-
-                $invitacion->qr_path = $qrCodePath;
-                $invitacion->save();
-
                 // Pone el correo en la cola de envíos
                 Log::info('register: Intentando poner el correo en la cola de envíos para: ' . $invitacion->email);
                 Mail::to($invitado['email'])->send(new InvitacionEnviada($invitacion));

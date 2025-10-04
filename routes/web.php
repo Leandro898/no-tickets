@@ -18,7 +18,6 @@ use App\Http\Controllers\MisEntradasController;
 use App\Http\Controllers\Auth\AuthenticatedSessionController;
 use App\Http\Controllers\TicketReenvioController;
 use App\Livewire\MostrarTicket;
-use App\Http\Controllers\TicketPdfController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\Admin\TicketScannerController;
 use App\Filament\Pages\TicketScanner;
@@ -84,7 +83,6 @@ Route::get('/tickets', [CompraEntradaSplitController::class, 'index'])->name('ti
 
 // NUEVAS RUTAS PARA VALIDACIÓN Y DESCARGA DE TICKETS
 Route::get('/tickets/validate/{code}', [TicketValidationController::class, 'showValidationPage'])->name('tickets.validate');
-Route::get('/tickets/download/{code}', [TicketPdfController::class, 'downloadTicketByCode'])->name('tickets.download');
 
 
 // ULTIMO SCANNER
@@ -148,11 +146,6 @@ Route::middleware(['auth'])->get('/ticket/{ticket}/reenviar', [TicketReenvioCont
 //RUTA PARA VER LOS TICKETS DESDE EL PANEL DEL USUARIO - bien perrito malvado con la docu
 Route::get('/ticket/{ticket}', MostrarTicket::class)->name('ticket.mostrar');
 
-//RUTA PARA PODER GENERAR LA ENTRADA COMO PDF EN EL PANEL DE USUARIO
-Route::get('/ticket/{ticket}/descargar', [TicketPdfController::class, 'download'])
-    ->name('ticket.descargar')
-    ->middleware('auth');
-
 // SCANNER FINAL NUEVO
 Route::middleware(['auth', 'role:admin'])
     ->prefix('admin')
@@ -170,11 +163,6 @@ Route::middleware(['auth', 'role:admin'])
 // web.php o api.php
 Route::post('/admin/ticket-scanner/buscar', [TicketScannerController::class, 'buscar'])->name('admin.ticket-scanner.buscar');
 Route::post('/admin/ticket-scanner/validar', [TicketScannerController::class, 'validar'])->name('admin.ticket-scanner.validar');
-
-//RUTA PARA SERVIR ARCHIVOS DESDE CARPETA PRIVADA
-Route::get('/ticket/{ticket}/ver', [TicketPdfController::class, 'view'])
-    ->name('ticket.view')
-    ->middleware('auth');
 
 // Aviso de verificación en /verify-email
 Route::get('/verify-email', function () {

@@ -10,18 +10,22 @@ use Illuminate\Queue\SerializesModels;
 use App\Models\PurchasedTicket;
 use Illuminate\Support\Facades\Log;
 
-// ⚠️ Ya no necesitamos el facade Pdf aquí, pero lo dejo por si se usa en otro lugar.
-// use Barryvdh\DomPDF\Facade\Pdf; 
+use SimpleSoftwareIO\QrCode\Facades\QrCode;
 
 class InvitacionEnviada extends Mailable
 {
     use Queueable, SerializesModels;
 
     public $invitacion;
+    public $qrCodeData;
 
     public function __construct(PurchasedTicket $invitacion)
     {
         $this->invitacion = $invitacion;
+        $this->qrCodeData = (string) QrCode::format('png')
+            ->size(250)
+            ->generate(route('tickets.validate', ['code' => $invitacion->unique_code]));
+
         Log::info('InvitacionEnviada Mailable CONSTRUIDO para el ticket ID: ' . $invitacion->id);
     }
 
@@ -38,6 +42,7 @@ class InvitacionEnviada extends Mailable
             view: 'emails.invitacion',
             with: [
                 'invitacion' => $this->invitacion,
+                'qrCodeData' => $this->qrCodeData,
             ],
         );
     }
